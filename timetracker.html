@@ -1,0 +1,717 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#2d6a4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pine Tree G.C. — Time Tracker</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<style>
+:root {
+  --green-dark: #1b4332;
+  --green: #2d6a4f;
+  --green-light: #40916c;
+  --green-pale: #b7e4c7;
+  --gold: #d4a843;
+  --gold-light: #f0d68a;
+  --gold-dark: #b8922e;
+  --bg: #0f1923;
+  --bg-card: #1a2634;
+  --bg-card-hover: #223344;
+  --text: #e8edf2;
+  --text-muted: #8899aa;
+  --danger: #e74c3c;
+  --success: #2ecc71;
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.3);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 16px 100px;
+}
+
+/* ─── Header ─── */
+.header {
+  text-align: center;
+  padding: 24px 0 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  margin-bottom: 20px;
+}
+
+.header h1 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--green-pale);
+}
+
+.header .subtitle {
+  font-size: 0.85rem;
+  color: var(--gold);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-top: 4px;
+}
+
+.nav-links {
+  display: flex;
+  justify-content: center;
+  gap: 16px;
+  margin-top: 10px;
+}
+
+.nav-links a {
+  font-size: 0.75rem;
+  color: var(--green-light);
+  text-decoration: none;
+  font-weight: 600;
+}
+
+.nav-links a:hover { color: var(--gold); }
+
+/* ─── Project Selector ─── */
+.project-bar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.project-bar select {
+  flex: 1;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--green);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 1rem;
+  font-family: inherit;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2340916c' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+.project-bar select:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212,168,67,0.2);
+}
+
+.btn {
+  padding: 14px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:active { transform: scale(0.96); }
+.btn-gold { background: var(--gold); color: var(--green-dark); }
+.btn-gold:hover { background: var(--gold-light); }
+.btn-green { background: var(--green); color: white; }
+.btn-green:hover { background: var(--green-light); }
+.btn-outline { background: transparent; border: 2px solid var(--green); color: var(--green-light); }
+.btn-outline:hover { background: rgba(45,106,79,0.15); }
+.btn-danger { background: var(--danger); color: white; }
+.btn-sm { padding: 8px 14px; font-size: 0.8rem; }
+.btn-block { width: 100%; justify-content: center; }
+
+/* ─── Date Picker ─── */
+.date-bar {
+  margin-bottom: 16px;
+}
+
+.date-bar input {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1rem;
+}
+
+.date-bar input:focus { outline: none; border-color: var(--green); }
+
+/* ─── Hour Buttons ─── */
+.hours-section {
+  margin-bottom: 24px;
+}
+
+.hours-section h3 {
+  font-size: 0.85rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 12px;
+  text-align: center;
+}
+
+.hours-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 8px;
+}
+
+.hour-btn {
+  padding: 16px 8px;
+  border: 2px solid var(--green);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.2s;
+  text-align: center;
+}
+
+.hour-btn:hover {
+  border-color: var(--gold);
+  background: rgba(212,168,67,0.1);
+  color: var(--gold);
+}
+
+.hour-btn:active {
+  transform: scale(0.94);
+  background: var(--gold);
+  color: var(--green-dark);
+}
+
+.hour-btn .unit {
+  font-size: 0.65rem;
+  font-weight: 400;
+  color: var(--text-muted);
+  display: block;
+  margin-top: 2px;
+}
+
+/* ─── Notes ─── */
+.notes-bar {
+  margin-bottom: 16px;
+}
+
+.notes-bar textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius-sm);
+  background: var(--bg-card);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 0.9rem;
+  resize: vertical;
+  min-height: 50px;
+}
+
+.notes-bar textarea:focus { outline: none; border-color: var(--green); }
+
+/* ─── Project Total ─── */
+.project-total {
+  background: linear-gradient(135deg, var(--green-dark), var(--green));
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.project-total .label { font-size: 0.85rem; color: var(--green-pale); font-weight: 600; }
+.project-total .value { font-size: 1.4rem; font-weight: 800; color: var(--gold-light); }
+
+/* ─── Entry List ─── */
+.entry-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 10px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(255,255,255,0.04);
+}
+
+.entry-card .info { flex: 1; }
+
+.entry-card .date {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.entry-card .notes-text {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.entry-card .hours {
+  font-weight: 800;
+  font-size: 1.2rem;
+  color: var(--gold);
+  margin-left: 12px;
+}
+
+.entry-card .delete-btn {
+  background: none;
+  border: none;
+  color: var(--text-muted);
+  font-size: 1rem;
+  cursor: pointer;
+  padding: 4px 8px;
+  margin-left: 8px;
+  opacity: 0.4;
+}
+
+.entry-card .delete-btn:hover { opacity: 1; color: var(--danger); }
+
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-muted);
+}
+
+.empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+
+/* ─── Toast ─── */
+.toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  padding: 14px 24px;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 0.9rem;
+  z-index: 300;
+  transition: transform 0.3s ease;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.toast.active { transform: translateX(-50%) translateY(0); }
+.toast.success { background: rgba(46,204,113,0.15); color: var(--success); border: 1px solid var(--success); }
+.toast.error { background: rgba(231,76,60,0.15); color: var(--danger); border: 1px solid var(--danger); }
+
+/* ─── Bottom Nav ─── */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--bg-card);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  z-index: 50;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+/* ─── Footer ─── */
+.footer {
+  text-align: center;
+  padding: 32px 0 16px;
+  border-top: 1px solid rgba(255,255,255,0.04);
+  margin-top: 32px;
+}
+
+.footer .powered-by { font-size: 0.65rem; color: var(--text-muted); opacity: 0.5; }
+.footer .powered-by .brand { font-weight: 700; }
+.footer .powered-by .brand span { color: var(--gold-dark); }
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>&#127794; Pine Tree G.C.</h1>
+    <div class="subtitle">Time Tracker</div>
+    <div class="nav-links">
+      <a href="index.html">&#128247; Receipts</a>
+      <a href="time-summary.html">&#128196; Time Summary</a>
+    </div>
+  </div>
+
+  <!-- Project Selector -->
+  <div class="project-bar">
+    <select id="projectSelect">
+      <option value="">— Select Project —</option>
+    </select>
+    <button class="btn btn-gold" onclick="showAddProject()">+ New</button>
+  </div>
+
+  <!-- Date -->
+  <div class="date-bar">
+    <input type="date" id="entryDate">
+  </div>
+
+  <!-- Hour Buttons -->
+  <div class="hours-section" id="hoursSection" style="display:none">
+    <h3>Log Hours</h3>
+    <div class="hours-grid" id="hoursGrid"></div>
+  </div>
+
+  <!-- Notes (optional) -->
+  <div class="notes-bar" id="notesBar" style="display:none">
+    <textarea id="entryNotes" placeholder="Notes (optional) — e.g. framing, electrical, cleanup"></textarea>
+  </div>
+
+  <!-- Project Total -->
+  <div class="project-total" id="projectTotal" style="display:none">
+    <span class="label">Total Hours</span>
+    <span class="value" id="totalHours">0.0</span>
+  </div>
+
+  <!-- Entry List -->
+  <div id="entryList"></div>
+  <div class="empty-state" id="emptyState">
+    <div class="icon">&#9201;</div>
+    <p>No time logged yet.<br>Select a project and tap your hours!</p>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="powered-by">Powered by <span class="brand">THE AI<span>TRUCKER</span></span></div>
+  </div>
+
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <a href="index.html" class="btn btn-outline btn-sm">&#128247; Receipts</a>
+  <a href="time-summary.html" class="btn btn-outline btn-sm">&#128196; Summary</a>
+  <button class="btn btn-outline btn-sm" onclick="exportDB()">&#128230; Export</button>
+</div>
+
+<!-- Add Project Modal -->
+<div style="display:none;position:fixed;inset:0;background:rgba(15,25,35,0.92);z-index:200;align-items:center;justify-content:center;padding:20px" id="addProjectModal">
+  <div style="background:var(--bg-card);border-radius:var(--radius);padding:24px;width:100%;max-width:400px">
+    <h3 style="color:var(--gold);margin-bottom:16px">&#128204; Add New Project</h3>
+    <div style="margin-bottom:14px">
+      <label style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px">Project Name</label>
+      <input type="text" id="newProjectName" placeholder="e.g. Smith Residence" style="width:100%;padding:12px 14px;border:2px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:inherit;font-size:1rem">
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-gold" style="flex:1" onclick="addProject()">Add Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── State ───
+let db = null;
+
+// ─── Init ───
+async function init() {
+  try {
+    const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+
+    const saved = await idbGet('receipt-compiler-db');
+    if (saved) {
+      db = new SQL.Database(new Uint8Array(saved));
+    } else {
+      db = new SQL.Database();
+      db.run(`CREATE TABLE IF NOT EXISTS projects (
+        id INTEGER PRIMARY KEY AUTOINCREMENT,
+        name TEXT NOT NULL,
+        created_at TEXT DEFAULT (datetime('now'))
+      )`);
+    }
+
+    // Ensure time_entries table exists (migration for existing DBs)
+    db.run(`CREATE TABLE IF NOT EXISTS time_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      hours REAL NOT NULL,
+      entry_date TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    )`);
+
+    // Set today's date
+    document.getElementById('entryDate').value = todayISO();
+
+    // Build hour buttons
+    buildHourButtons();
+
+    loadProjects();
+    toast('Ready!', 'success');
+  } catch (err) {
+    console.error('Init failed:', err);
+    toast('Failed to initialize', 'error');
+  }
+}
+
+// ─── IndexedDB helpers (shared with receipt compiler) ───
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('ReceiptCompilerStore', 1);
+    req.onupgradeneeded = () => {
+      const idb = req.result;
+      if (!idb.objectStoreNames.contains('blobs')) idb.createObjectStore('blobs');
+      if (!idb.objectStoreNames.contains('meta')) idb.createObjectStore('meta');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key, value, store = 'meta') {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGet(key, store = 'meta') {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function persistDB() {
+  const data = db.export();
+  await idbSet('receipt-compiler-db', data.buffer);
+}
+
+// ─── Hour Buttons ───
+function buildHourButtons() {
+  const grid = document.getElementById('hoursGrid');
+  const hours = [0.5, 1, 1.5, 2, 2.5, 3, 3.5, 4, 4.5, 5, 5.5, 6, 6.5, 7, 7.5, 8];
+  grid.innerHTML = hours.map(h => `
+    <button class="hour-btn" onclick="logTime(${h})">
+      ${h}<span class="unit">hrs</span>
+    </button>
+  `).join('');
+}
+
+// ─── Projects ───
+function loadProjects() {
+  const select = document.getElementById('projectSelect');
+  const current = select.value;
+  const rows = db.exec('SELECT id, name FROM projects ORDER BY name');
+  select.innerHTML = '<option value="">— Select Project —</option>';
+  if (rows.length && rows[0].values) {
+    rows[0].values.forEach(([id, name]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = name;
+      select.appendChild(opt);
+    });
+  }
+  if (current) select.value = current;
+  onProjectChange();
+}
+
+document.getElementById('projectSelect').addEventListener('change', onProjectChange);
+
+function onProjectChange() {
+  const pid = document.getElementById('projectSelect').value;
+  const hoursSection = document.getElementById('hoursSection');
+  const notesBar = document.getElementById('notesBar');
+  if (pid) {
+    hoursSection.style.display = 'block';
+    notesBar.style.display = 'block';
+    loadEntries(pid);
+  } else {
+    hoursSection.style.display = 'none';
+    notesBar.style.display = 'none';
+    document.getElementById('entryList').innerHTML = '';
+    document.getElementById('emptyState').style.display = 'block';
+    document.getElementById('projectTotal').style.display = 'none';
+  }
+}
+
+function showAddProject() {
+  document.getElementById('addProjectModal').style.display = 'flex';
+  document.getElementById('newProjectName').value = '';
+  document.getElementById('newProjectName').focus();
+}
+
+function closeModal() {
+  document.getElementById('addProjectModal').style.display = 'none';
+}
+
+function addProject() {
+  const name = document.getElementById('newProjectName').value.trim();
+  if (!name) return toast('Enter a project name', 'error');
+  db.run('INSERT INTO projects (name) VALUES (?)', [name]);
+  const rows = db.exec('SELECT last_insert_rowid()');
+  const newId = rows.length ? rows[0].values[0][0] : null;
+  closeModal();
+  const select = document.getElementById('projectSelect');
+  const projRows = db.exec('SELECT id, name FROM projects ORDER BY name');
+  select.innerHTML = '<option value="">— Select Project —</option>';
+  if (projRows.length && projRows[0].values) {
+    projRows[0].values.forEach(([id, pname]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = pname;
+      select.appendChild(opt);
+    });
+  }
+  if (newId) select.value = String(newId);
+  onProjectChange();
+  persistDB();
+  toast('Project added!', 'success');
+}
+
+document.getElementById('newProjectName').addEventListener('keypress', e => {
+  if (e.key === 'Enter') addProject();
+});
+
+document.getElementById('addProjectModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('addProjectModal')) closeModal();
+});
+
+// ─── Log Time ───
+function logTime(hours) {
+  const pid = document.getElementById('projectSelect').value;
+  if (!pid) return toast('Select a project first', 'error');
+  const date = document.getElementById('entryDate').value || todayISO();
+  const notes = document.getElementById('entryNotes').value.trim();
+
+  db.run('INSERT INTO time_entries (project_id, hours, entry_date, notes) VALUES (?, ?, ?, ?)',
+    [pid, hours, date, notes]);
+  persistDB();
+
+  document.getElementById('entryNotes').value = '';
+  loadEntries(pid);
+  toast(`${hours} hours logged!`, 'success');
+}
+
+// ─── Load Entries ───
+function loadEntries(projectId) {
+  const rows = db.exec(
+    'SELECT id, hours, entry_date, notes FROM time_entries WHERE project_id = ? ORDER BY entry_date DESC, created_at DESC',
+    [projectId]
+  );
+  const list = document.getElementById('entryList');
+  const empty = document.getElementById('emptyState');
+  const totalBar = document.getElementById('projectTotal');
+
+  if (!rows.length || !rows[0].values.length) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    totalBar.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  totalBar.style.display = 'flex';
+
+  let total = 0;
+  list.innerHTML = rows[0].values.map(([id, hours, date, notes]) => {
+    total += hours;
+    return `
+      <div class="entry-card">
+        <div class="info">
+          <div class="date">${date ? formatDate(date) : 'No date'}</div>
+          ${notes ? `<div class="notes-text">${escapeHtml(notes)}</div>` : ''}
+        </div>
+        <div class="hours">${hours}h</div>
+        <button class="delete-btn" onclick="deleteEntry(${id})" title="Delete">&times;</button>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('totalHours').textContent = total.toFixed(1) + 'h';
+}
+
+function deleteEntry(id) {
+  if (!confirm('Delete this time entry?')) return;
+  db.run('DELETE FROM time_entries WHERE id = ?', [id]);
+  persistDB();
+  loadEntries(document.getElementById('projectSelect').value);
+  toast('Entry deleted', 'success');
+}
+
+// ─── Export ───
+function exportDB() {
+  try {
+    const data = db.export();
+    const blob = new Blob([data], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pine_tree_data_${todayISO()}.db`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Database exported!', 'success');
+  } catch (err) {
+    toast('Export failed', 'error');
+  }
+}
+
+// ─── Helpers ───
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  requestAnimationFrame(() => el.classList.add('active'));
+  setTimeout(() => el.classList.remove('active'), 2500);
+}
+
+function todayISO() { return new Date().toISOString().split('T')[0]; }
+
+function formatDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${m}/${d}/${y}`;
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+init();
+</script>
+</body>
+</html>

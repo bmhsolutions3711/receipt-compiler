@@ -586,6 +586,10 @@ body {
   <div class="header">
     <h1><span class="tree-icon">&#127794;</span> Pine Tree G.C.</h1>
     <div class="subtitle">Receipt Compiler</div>
+    <div style="display:flex;justify-content:center;gap:16px;margin-top:10px">
+      <a href="timetracker.html" style="font-size:0.75rem;color:#40916c;text-decoration:none;font-weight:600">&#9201; Time Tracker</a>
+      <a href="summary.html" style="font-size:0.75rem;color:#40916c;text-decoration:none;font-weight:600">&#128196; Receipt Summary</a>
+    </div>
   </div>
 
   <!-- Project Selector -->
@@ -771,7 +775,29 @@ async function init() {
           FOREIGN KEY (project_id) REFERENCES projects(id)
         )
       `);
+      db.run(`
+        CREATE TABLE IF NOT EXISTS time_entries (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          project_id INTEGER NOT NULL,
+          hours REAL NOT NULL,
+          entry_date TEXT DEFAULT '',
+          notes TEXT DEFAULT '',
+          created_at TEXT DEFAULT (datetime('now')),
+          FOREIGN KEY (project_id) REFERENCES projects(id)
+        )
+      `);
     }
+
+    // Migrate: add time_entries table if DB existed before this feature
+    db.run(`CREATE TABLE IF NOT EXISTS time_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      hours REAL NOT NULL,
+      entry_date TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    )`);
 
     loadProjects();
     toast('Ready to go!', 'success');
