@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Project Summary — Pine Tree G.C.</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<style>
+:root {
+  --green-dark: #1b4332;
+  --green: #2d6a4f;
+  --green-light: #40916c;
+  --green-pale: #b7e4c7;
+  --gold: #d4a843;
+  --gold-light: #f0d68a;
+  --bg: #0f1923;
+  --bg-card: #1a2634;
+  --text: #e8edf2;
+  --text-muted: #8899aa;
+  --radius: 14px;
+  --radius-sm: 8px;
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+
+.container {
+  max-width: 700px;
+  margin: 0 auto;
+  padding: 24px 20px 60px;
+}
+
+.back-link {
+  color: var(--green-light);
+  text-decoration: none;
+  font-size: 0.85rem;
+  font-weight: 600;
+  display: inline-block;
+  margin-bottom: 20px;
+}
+
+.back-link:hover { color: var(--gold); }
+
+.summary-header {
+  text-align: center;
+  margin-bottom: 32px;
+  padding-bottom: 24px;
+  border-bottom: 2px solid var(--green);
+}
+
+.summary-header h1 {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--green-pale);
+}
+
+.summary-header .project-name {
+  font-size: 1.2rem;
+  color: var(--gold);
+  font-weight: 700;
+  margin-top: 6px;
+}
+
+.summary-header .date-range {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 8px;
+}
+
+.stats-row {
+  display: flex;
+  gap: 12px;
+  margin-bottom: 28px;
+}
+
+.stat-card {
+  flex: 1;
+  background: var(--bg-card);
+  border-radius: var(--radius-sm);
+  padding: 16px;
+  text-align: center;
+}
+
+.stat-card .stat-value {
+  font-size: 1.5rem;
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+.stat-card .stat-label {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-top: 4px;
+}
+
+/* ─── Receipt Table ─── */
+.table-wrap {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 28px;
+}
+
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.85rem;
+}
+
+thead th {
+  background: var(--green-dark);
+  color: var(--green-pale);
+  padding: 12px 14px;
+  text-align: left;
+  font-weight: 700;
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+thead th:last-child { text-align: right; }
+
+tbody td {
+  padding: 12px 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  vertical-align: top;
+}
+
+tbody tr:last-child td { border-bottom: none; }
+
+tbody tr:hover { background: rgba(255,255,255,0.02); }
+
+.col-date { width: 100px; color: var(--text-muted); font-size: 0.8rem; }
+.col-vendor { font-weight: 600; }
+.col-desc { color: var(--text-muted); font-size: 0.8rem; }
+.col-amount { text-align: right; font-weight: 700; color: var(--gold); white-space: nowrap; }
+
+tfoot td {
+  padding: 14px;
+  font-weight: 800;
+  border-top: 2px solid var(--green);
+}
+
+tfoot .total-label { color: var(--green-pale); }
+tfoot .total-value { text-align: right; color: var(--gold-light); font-size: 1.1rem; }
+
+/* ─── Actions ─── */
+.actions {
+  display: flex;
+  gap: 10px;
+  justify-content: center;
+}
+
+.btn {
+  padding: 12px 24px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.btn:active { transform: scale(0.96); }
+
+.btn-green { background: var(--green); color: white; }
+.btn-green:hover { background: var(--green-light); }
+.btn-outline { background: transparent; border: 2px solid var(--green); color: var(--green-light); }
+
+.loading {
+  text-align: center;
+  padding: 60px;
+  color: var(--text-muted);
+}
+
+.footer {
+  text-align: center;
+  padding: 32px 0 16px;
+  margin-top: 32px;
+  border-top: 1px solid rgba(255,255,255,0.04);
+}
+
+.footer .powered-by {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  opacity: 0.5;
+}
+
+.footer .powered-by .brand { font-weight: 700; }
+.footer .powered-by .brand span { color: #b8922e; }
+
+/* ─── Print ─── */
+@media print {
+  body { background: white; color: #111; }
+  .container { max-width: 100%; padding: 0; }
+  .back-link, .actions, .footer { display: none; }
+  .summary-header { border-bottom-color: #333; }
+  .summary-header h1 { color: #1b4332; }
+  .summary-header .project-name { color: #333; }
+  .stat-card { background: #f5f5f5; border: 1px solid #ddd; }
+  .stat-card .stat-value { color: #333; }
+  .table-wrap { border: 1px solid #ddd; }
+  thead th { background: #e8e8e8; color: #333; }
+  tbody td { border-bottom-color: #eee; }
+  .col-amount, tfoot .total-value { color: #1b4332; }
+  tfoot td { border-top-color: #333; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+  <a href="index.html" class="back-link">&larr; Back to Receipts</a>
+
+  <div id="content">
+    <div class="loading">Loading project summary...</div>
+  </div>
+
+  <div class="footer">
+    <div class="powered-by">Powered by <span class="brand">THE AI<span>TRUCKER</span></span></div>
+  </div>
+</div>
+
+<script>
+async function loadSummary() {
+  const container = document.getElementById('content');
+
+  try {
+    // Get project info from sessionStorage
+    const proj = JSON.parse(sessionStorage.getItem('summaryProject') || '{}');
+    if (!proj.id) {
+      container.innerHTML = '<div class="loading">No project selected. Go back and select a project.</div>';
+      return;
+    }
+
+    // Load DB from IndexedDB
+    const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+
+    const idb = await new Promise((resolve, reject) => {
+      const req = indexedDB.open('ReceiptCompilerStore', 1);
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+
+    const saved = await new Promise((resolve, reject) => {
+      const tx = idb.transaction('meta', 'readonly');
+      const req = tx.objectStore('meta').get('receipt-compiler-db');
+      req.onsuccess = () => resolve(req.result);
+      req.onerror = () => reject(req.error);
+    });
+
+    if (!saved) {
+      container.innerHTML = '<div class="loading">No data found. Start by adding receipts.</div>';
+      return;
+    }
+
+    const db = new SQL.Database(new Uint8Array(saved));
+    const rows = db.exec(
+      'SELECT vendor, amount, receipt_date, description FROM receipts WHERE project_id = ? ORDER BY receipt_date ASC, created_at ASC',
+      [proj.id]
+    );
+
+    if (!rows.length || !rows[0].values.length) {
+      container.innerHTML = '<div class="loading">No receipts for this project yet.</div>';
+      return;
+    }
+
+    const receipts = rows[0].values;
+    let total = 0;
+    receipts.forEach(r => total += (r[1] || 0));
+
+    const dates = receipts.map(r => r[2]).filter(Boolean).sort();
+    const dateRange = dates.length ? `${formatDate(dates[0])} — ${formatDate(dates[dates.length - 1])}` : '';
+
+    container.innerHTML = `
+      <div class="summary-header">
+        <h1>&#127794; Pine Tree G.C.</h1>
+        <div class="project-name">${escapeHtml(proj.name)}</div>
+        <div class="date-range">${dateRange}</div>
+      </div>
+
+      <div class="stats-row">
+        <div class="stat-card">
+          <div class="stat-value">${receipts.length}</div>
+          <div class="stat-label">Receipts</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">$${total.toFixed(2)}</div>
+          <div class="stat-label">Total</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-value">$${(total / receipts.length).toFixed(2)}</div>
+          <div class="stat-label">Average</div>
+        </div>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Date</th>
+              <th>Vendor</th>
+              <th>Description</th>
+              <th>Amount</th>
+            </tr>
+          </thead>
+          <tbody>
+            ${receipts.map(([vendor, amount, date, desc]) => `
+              <tr>
+                <td class="col-date">${date ? formatDate(date) : '—'}</td>
+                <td class="col-vendor">${escapeHtml(vendor || 'Unknown')}</td>
+                <td class="col-desc">${escapeHtml(desc || '')}</td>
+                <td class="col-amount">${amount ? '$' + amount.toFixed(2) : '—'}</td>
+              </tr>
+            `).join('')}
+          </tbody>
+          <tfoot>
+            <tr>
+              <td colspan="3" class="total-label">Total</td>
+              <td class="total-value">$${total.toFixed(2)}</td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
+
+      <div class="actions">
+        <button class="btn btn-green" onclick="window.print()">&#128424; Print Summary</button>
+        <button class="btn btn-outline" onclick="exportCSV()">&#128196; Export CSV</button>
+      </div>
+    `;
+
+    // Store for CSV export
+    window._receipts = receipts;
+    window._projectName = proj.name;
+    window._total = total;
+
+  } catch (err) {
+    console.error('Summary load error:', err);
+    container.innerHTML = '<div class="loading">Error loading summary. Please try again.</div>';
+  }
+}
+
+function exportCSV() {
+  if (!window._receipts) return;
+  const lines = ['Date,Vendor,Description,Amount'];
+  window._receipts.forEach(([vendor, amount, date, desc]) => {
+    lines.push(`"${date || ''}","${(vendor || '').replace(/"/g, '""')}","${(desc || '').replace(/"/g, '""')}","${amount ? amount.toFixed(2) : '0.00'}"`);
+  });
+  lines.push(`,,TOTAL,"${window._total.toFixed(2)}"`);
+
+  const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `${window._projectName.replace(/[^a-zA-Z0-9]/g, '_')}_receipts.csv`;
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function formatDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${m}/${d}/${y}`;
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+loadSummary();
+</script>
+</body>
+</html>

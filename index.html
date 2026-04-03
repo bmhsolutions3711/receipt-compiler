@@ -1,0 +1,1334 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#2d6a4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>Pine Tree G.C. — Receipt Compiler</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+:root {
+  --green-dark: #1b4332;
+  --green: #2d6a4f;
+  --green-light: #40916c;
+  --green-pale: #b7e4c7;
+  --gold: #d4a843;
+  --gold-light: #f0d68a;
+  --gold-dark: #b8922e;
+  --bg: #0f1923;
+  --bg-card: #1a2634;
+  --bg-card-hover: #223344;
+  --text: #e8edf2;
+  --text-muted: #8899aa;
+  --danger: #e74c3c;
+  --danger-bg: rgba(231,76,60,0.15);
+  --success: #2ecc71;
+  --success-bg: rgba(46,204,113,0.15);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.3);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 16px 100px;
+  position: relative;
+}
+
+/* ─── Header ─── */
+.header {
+  text-align: center;
+  padding: 24px 0 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  margin-bottom: 20px;
+}
+
+.header h1 {
+  font-size: 1.6rem;
+  font-weight: 800;
+  color: var(--green-pale);
+  letter-spacing: -0.5px;
+}
+
+.header h1 .tree-icon { color: var(--green-light); }
+
+.header .subtitle {
+  font-size: 0.85rem;
+  color: var(--gold);
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  margin-top: 4px;
+}
+
+/* ─── Project Selector ─── */
+.project-bar {
+  display: flex;
+  gap: 10px;
+  margin-bottom: 20px;
+}
+
+.project-bar select {
+  flex: 1;
+  padding: 14px 16px;
+  border-radius: var(--radius-sm);
+  border: 2px solid var(--green);
+  background: var(--bg-card);
+  color: var(--text);
+  font-size: 1rem;
+  font-family: inherit;
+  font-weight: 500;
+  appearance: none;
+  cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2340916c' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat;
+  background-position: right 14px center;
+}
+
+.project-bar select:focus {
+  outline: none;
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px rgba(212,168,67,0.2);
+}
+
+.btn {
+  padding: 14px 20px;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-family: inherit;
+  font-size: 0.9rem;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.btn:active { transform: scale(0.96); }
+
+.btn-green {
+  background: var(--green);
+  color: white;
+}
+
+.btn-green:hover { background: var(--green-light); }
+
+.btn-gold {
+  background: var(--gold);
+  color: var(--green-dark);
+}
+
+.btn-gold:hover { background: var(--gold-light); }
+
+.btn-outline {
+  background: transparent;
+  border: 2px solid var(--green);
+  color: var(--green-light);
+}
+
+.btn-outline:hover { background: rgba(45,106,79,0.15); }
+
+.btn-danger {
+  background: var(--danger);
+  color: white;
+}
+
+.btn-sm {
+  padding: 8px 14px;
+  font-size: 0.8rem;
+}
+
+.btn-block {
+  width: 100%;
+  justify-content: center;
+}
+
+/* ─── Capture Button ─── */
+.capture-zone {
+  margin-bottom: 24px;
+}
+
+.capture-btn {
+  width: 100%;
+  padding: 28px;
+  border: 3px dashed var(--green);
+  border-radius: var(--radius);
+  background: linear-gradient(135deg, rgba(45,106,79,0.1), rgba(212,168,67,0.05));
+  color: var(--green-pale);
+  font-size: 1.1rem;
+  font-weight: 700;
+  cursor: pointer;
+  transition: all 0.3s;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  font-family: inherit;
+}
+
+.capture-btn:hover, .capture-btn:focus {
+  border-color: var(--gold);
+  background: linear-gradient(135deg, rgba(45,106,79,0.2), rgba(212,168,67,0.1));
+}
+
+.capture-btn .camera-icon {
+  font-size: 2.5rem;
+}
+
+.capture-btn .hint {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  font-weight: 400;
+}
+
+#fileInput { display: none; }
+
+/* ─── OCR Processing ─── */
+.processing-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15,25,35,0.92);
+  z-index: 100;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+}
+
+.processing-overlay.active { display: flex; }
+
+.spinner {
+  width: 56px;
+  height: 56px;
+  border: 4px solid var(--bg-card);
+  border-top-color: var(--gold);
+  border-radius: 50%;
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin { to { transform: rotate(360deg); } }
+
+.processing-overlay .status {
+  color: var(--gold);
+  font-weight: 600;
+  font-size: 1.1rem;
+}
+
+.processing-overlay .sub-status {
+  color: var(--text-muted);
+  font-size: 0.85rem;
+}
+
+/* ─── Receipt Form (Review/Edit) ─── */
+.receipt-form {
+  display: none;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 20px;
+  margin-bottom: 24px;
+  box-shadow: var(--shadow);
+  border: 1px solid rgba(255,255,255,0.06);
+}
+
+.receipt-form.active { display: block; }
+
+.receipt-form h3 {
+  color: var(--gold);
+  font-size: 1rem;
+  margin-bottom: 16px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.receipt-form .preview-img {
+  width: 100%;
+  max-height: 200px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+  margin-bottom: 16px;
+  background: #000;
+}
+
+.form-group {
+  margin-bottom: 14px;
+}
+
+.form-group label {
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  margin-bottom: 6px;
+}
+
+.form-group input, .form-group textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 2px solid rgba(255,255,255,0.08);
+  border-radius: var(--radius-sm);
+  background: var(--bg);
+  color: var(--text);
+  font-family: inherit;
+  font-size: 1rem;
+  transition: border-color 0.2s;
+}
+
+.form-group input:focus, .form-group textarea:focus {
+  outline: none;
+  border-color: var(--green);
+}
+
+.form-group textarea { resize: vertical; min-height: 60px; }
+
+.form-group .ocr-confidence {
+  font-size: 0.7rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  font-style: italic;
+}
+
+.form-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 18px;
+}
+
+.form-actions .btn { flex: 1; }
+
+/* ─── Gallery ─── */
+.gallery-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 14px;
+}
+
+.gallery-header h2 {
+  font-size: 1.1rem;
+  color: var(--text);
+  font-weight: 700;
+}
+
+.receipt-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 14px;
+  margin-bottom: 12px;
+  display: flex;
+  gap: 14px;
+  align-items: flex-start;
+  box-shadow: var(--shadow-sm);
+  border: 1px solid rgba(255,255,255,0.04);
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.receipt-card:hover { background: var(--bg-card-hover); border-color: var(--green); }
+
+.receipt-card .thumb {
+  width: 56px;
+  height: 56px;
+  border-radius: var(--radius-sm);
+  object-fit: cover;
+  flex-shrink: 0;
+  background: #000;
+}
+
+.receipt-card .info { flex: 1; min-width: 0; }
+
+.receipt-card .vendor {
+  font-weight: 700;
+  font-size: 0.95rem;
+  color: var(--text);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.receipt-card .meta {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.receipt-card .amount {
+  font-weight: 800;
+  font-size: 1.1rem;
+  color: var(--gold);
+  white-space: nowrap;
+}
+
+.receipt-card .description {
+  font-size: 0.78rem;
+  color: var(--text-muted);
+  margin-top: 4px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.empty-state {
+  text-align: center;
+  padding: 48px 20px;
+  color: var(--text-muted);
+}
+
+.empty-state .icon { font-size: 3rem; margin-bottom: 12px; }
+.empty-state p { font-size: 0.9rem; }
+
+/* ─── Project Total ─── */
+.project-total {
+  background: linear-gradient(135deg, var(--green-dark), var(--green));
+  border-radius: var(--radius);
+  padding: 16px 20px;
+  margin-bottom: 16px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.project-total .label {
+  font-size: 0.85rem;
+  color: var(--green-pale);
+  font-weight: 600;
+}
+
+.project-total .value {
+  font-size: 1.4rem;
+  font-weight: 800;
+  color: var(--gold-light);
+}
+
+/* ─── Modal ─── */
+.modal-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15,25,35,0.92);
+  z-index: 200;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+}
+
+.modal-overlay.active { display: flex; }
+
+.modal {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 24px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: var(--shadow);
+}
+
+.modal h3 {
+  color: var(--gold);
+  margin-bottom: 16px;
+  font-size: 1.1rem;
+}
+
+.modal .form-group { margin-bottom: 14px; }
+
+.modal-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.modal-actions .btn { flex: 1; }
+
+/* ─── Toast ─── */
+.toast {
+  position: fixed;
+  bottom: 80px;
+  left: 50%;
+  transform: translateX(-50%) translateY(100px);
+  padding: 14px 24px;
+  border-radius: var(--radius);
+  font-weight: 600;
+  font-size: 0.9rem;
+  z-index: 300;
+  transition: transform 0.3s ease;
+  white-space: nowrap;
+  font-family: inherit;
+}
+
+.toast.active { transform: translateX(-50%) translateY(0); }
+
+.toast.success {
+  background: var(--success-bg);
+  color: var(--success);
+  border: 1px solid var(--success);
+}
+
+.toast.error {
+  background: var(--danger-bg);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+
+/* ─── Bottom Nav ─── */
+.bottom-nav {
+  position: fixed;
+  bottom: 0;
+  left: 0;
+  right: 0;
+  background: var(--bg-card);
+  border-top: 1px solid rgba(255,255,255,0.06);
+  display: flex;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 16px;
+  z-index: 50;
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.bottom-nav .btn { font-size: 0.8rem; padding: 10px 16px; }
+
+/* ─── Footer ─── */
+.footer {
+  text-align: center;
+  padding: 32px 0 16px;
+  border-top: 1px solid rgba(255,255,255,0.04);
+  margin-top: 32px;
+}
+
+.footer .powered-by {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  opacity: 0.5;
+}
+
+.footer .powered-by .brand {
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.footer .powered-by .brand span {
+  color: var(--gold-dark);
+}
+
+.footer .legal-link {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  opacity: 0.4;
+  text-decoration: none;
+  display: block;
+  margin-top: 6px;
+}
+
+.footer .legal-link:hover { opacity: 0.7; }
+
+/* ─── Edit Modal (for existing receipts) ─── */
+.edit-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(15,25,35,0.95);
+  z-index: 200;
+  overflow-y: auto;
+  padding: 20px;
+}
+
+.edit-overlay.active { display: block; }
+
+.edit-overlay .edit-content {
+  max-width: 480px;
+  margin: 0 auto;
+}
+
+.edit-overlay .edit-img {
+  width: 100%;
+  max-height: 300px;
+  object-fit: contain;
+  border-radius: var(--radius);
+  margin-bottom: 20px;
+  background: #000;
+}
+
+.delete-zone {
+  margin-top: 20px;
+  padding-top: 16px;
+  border-top: 1px solid rgba(255,255,255,0.06);
+}
+</style>
+</head>
+<body>
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1><span class="tree-icon">&#127794;</span> Pine Tree G.C.</h1>
+    <div class="subtitle">Receipt Compiler</div>
+  </div>
+
+  <!-- Project Selector -->
+  <div class="project-bar">
+    <select id="projectSelect">
+      <option value="">— Select Project —</option>
+    </select>
+    <button class="btn btn-gold" onclick="showAddProject()">+ New</button>
+  </div>
+
+  <!-- Capture Button -->
+  <div class="capture-zone">
+    <button class="capture-btn" onclick="triggerCapture()" id="captureBtn" disabled>
+      <span class="camera-icon">&#128247;</span>
+      <span>Snap a Receipt</span>
+      <span class="hint">Select a project first</span>
+    </button>
+    <input type="file" id="fileInput" accept="image/*" capture="environment" onchange="handleCapture(event)">
+  </div>
+
+  <!-- Receipt Form (OCR Review/Edit) -->
+  <div class="receipt-form" id="receiptForm">
+    <h3>&#128269; Review Receipt</h3>
+    <img class="preview-img" id="previewImg" alt="Receipt preview">
+    <div class="form-group">
+      <label>Vendor</label>
+      <input type="text" id="fieldVendor" placeholder="Store or vendor name">
+    </div>
+    <div class="form-group">
+      <label>Amount ($)</label>
+      <input type="number" id="fieldAmount" step="0.01" placeholder="0.00">
+    </div>
+    <div class="form-group">
+      <label>Date</label>
+      <input type="date" id="fieldDate">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="fieldDesc" placeholder="What was purchased?"></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="cancelReceipt()">Cancel</button>
+      <button class="btn btn-gold" onclick="saveReceipt()">Save Receipt</button>
+    </div>
+  </div>
+
+  <!-- Project Total -->
+  <div class="project-total" id="projectTotal" style="display:none">
+    <span class="label">Project Total</span>
+    <span class="value" id="totalValue">$0.00</span>
+  </div>
+
+  <!-- Gallery -->
+  <div id="gallery">
+    <div class="gallery-header" id="galleryHeader" style="display:none">
+      <h2>Receipts</h2>
+      <button class="btn btn-green btn-sm" onclick="viewSummary()">View Summary</button>
+    </div>
+    <div id="receiptList"></div>
+    <div class="empty-state" id="emptyState">
+      <div class="icon">&#128451;</div>
+      <p>No receipts yet.<br>Select a project and start snapping!</p>
+    </div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="powered-by">Powered by <span class="brand">THE AI<span>TRUCKER</span></span></div>
+    <a href="terms.html" class="legal-link">Terms of Service</a>
+  </div>
+
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <button class="btn btn-outline btn-sm" onclick="exportDB()">&#128230; Export Data</button>
+  <button class="btn btn-outline btn-sm" onclick="showManageProjects()">&#9881; Projects</button>
+</div>
+
+<!-- Processing Overlay -->
+<div class="processing-overlay" id="processingOverlay">
+  <div class="spinner"></div>
+  <div class="status" id="processingStatus">Reading receipt...</div>
+  <div class="sub-status" id="processingSub">This may take a moment</div>
+</div>
+
+<!-- Add Project Modal -->
+<div class="modal-overlay" id="addProjectModal">
+  <div class="modal">
+    <h3>&#128204; Add New Project</h3>
+    <div class="form-group">
+      <label>Project Name</label>
+      <input type="text" id="newProjectName" placeholder="e.g. Smith Residence">
+    </div>
+    <div class="modal-actions">
+      <button class="btn btn-outline" onclick="closeModal('addProjectModal')">Cancel</button>
+      <button class="btn btn-gold" onclick="addProject()">Add Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Manage Projects Modal -->
+<div class="modal-overlay" id="manageProjectsModal">
+  <div class="modal">
+    <h3>&#9881; Manage Projects</h3>
+    <div id="projectList" style="margin-bottom: 16px;"></div>
+    <div class="modal-actions">
+      <button class="btn btn-gold btn-block" onclick="closeModal('manageProjectsModal')">Done</button>
+    </div>
+  </div>
+</div>
+
+<!-- Edit Receipt Overlay -->
+<div class="edit-overlay" id="editOverlay">
+  <div class="edit-content">
+    <h3 style="color: var(--gold); margin-bottom: 16px;">&#9998; Edit Receipt</h3>
+    <img class="edit-img" id="editImg" alt="Receipt">
+    <div class="form-group">
+      <label>Vendor</label>
+      <input type="text" id="editVendor">
+    </div>
+    <div class="form-group">
+      <label>Amount ($)</label>
+      <input type="number" id="editAmount" step="0.01">
+    </div>
+    <div class="form-group">
+      <label>Date</label>
+      <input type="date" id="editDate">
+    </div>
+    <div class="form-group">
+      <label>Description</label>
+      <textarea id="editDesc"></textarea>
+    </div>
+    <div class="form-actions">
+      <button class="btn btn-outline" onclick="closeEdit()">Cancel</button>
+      <button class="btn btn-gold" onclick="updateReceipt()">Save Changes</button>
+    </div>
+    <div class="delete-zone">
+      <button class="btn btn-danger btn-block btn-sm" onclick="deleteReceipt()">Delete Receipt</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ─── State ───
+let db = null;
+let currentPhotoBlob = null;
+let currentThumbnail = null;
+let editingReceiptId = null;
+
+// ─── Init ───
+async function init() {
+  try {
+    const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+
+    // Try to load existing DB from IndexedDB
+    const saved = await idbGet('receipt-compiler-db');
+    if (saved) {
+      db = new SQL.Database(new Uint8Array(saved));
+    } else {
+      db = new SQL.Database();
+      db.run(`
+        CREATE TABLE IF NOT EXISTS projects (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          name TEXT NOT NULL,
+          created_at TEXT DEFAULT (datetime('now'))
+        )
+      `);
+      db.run(`
+        CREATE TABLE IF NOT EXISTS receipts (
+          id INTEGER PRIMARY KEY AUTOINCREMENT,
+          project_id INTEGER NOT NULL,
+          vendor TEXT DEFAULT '',
+          amount REAL DEFAULT 0,
+          receipt_date TEXT DEFAULT '',
+          description TEXT DEFAULT '',
+          thumbnail TEXT DEFAULT '',
+          photo_key TEXT DEFAULT '',
+          created_at TEXT DEFAULT (datetime('now')),
+          FOREIGN KEY (project_id) REFERENCES projects(id)
+        )
+      `);
+    }
+
+    loadProjects();
+    toast('Ready to go!', 'success');
+  } catch (err) {
+    console.error('Init failed:', err);
+    toast('Failed to initialize database', 'error');
+  }
+}
+
+// ─── IndexedDB helpers ───
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('ReceiptCompilerStore', 1);
+    req.onupgradeneeded = () => {
+      const idb = req.result;
+      if (!idb.objectStoreNames.contains('blobs')) idb.createObjectStore('blobs');
+      if (!idb.objectStoreNames.contains('meta')) idb.createObjectStore('meta');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbSet(key, value, store = 'meta') {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function idbGet(key, store = 'meta') {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+
+async function idbDelete(key, store = 'meta') {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(store, 'readwrite');
+    tx.objectStore(store).delete(key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+
+async function persistDB() {
+  const data = db.export();
+  await idbSet('receipt-compiler-db', data.buffer);
+}
+
+// ─── Projects ───
+function loadProjects() {
+  const select = document.getElementById('projectSelect');
+  const current = select.value;
+  const rows = db.exec('SELECT id, name FROM projects ORDER BY name');
+  select.innerHTML = '<option value="">— Select Project —</option>';
+  if (rows.length && rows[0].values) {
+    rows[0].values.forEach(([id, name]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = name;
+      select.appendChild(opt);
+    });
+  }
+  if (current) select.value = current;
+  onProjectChange();
+}
+
+document.getElementById('projectSelect').addEventListener('change', onProjectChange);
+
+function onProjectChange() {
+  const pid = document.getElementById('projectSelect').value;
+  const btn = document.getElementById('captureBtn');
+  if (pid) {
+    btn.disabled = false;
+    btn.querySelector('.hint').textContent = 'Tap to open camera';
+    loadReceipts(pid);
+  } else {
+    btn.disabled = true;
+    btn.querySelector('.hint').textContent = 'Select a project first';
+    document.getElementById('receiptList').innerHTML = '';
+    document.getElementById('emptyState').style.display = 'block';
+    document.getElementById('galleryHeader').style.display = 'none';
+    document.getElementById('projectTotal').style.display = 'none';
+  }
+}
+
+function showAddProject() {
+  document.getElementById('addProjectModal').classList.add('active');
+  document.getElementById('newProjectName').value = '';
+  document.getElementById('newProjectName').focus();
+}
+
+function addProject() {
+  const name = document.getElementById('newProjectName').value.trim();
+  if (!name) return toast('Enter a project name', 'error');
+  db.run('INSERT INTO projects (name) VALUES (?)', [name]);
+  const rows = db.exec('SELECT last_insert_rowid()');
+  const newId = rows.length ? rows[0].values[0][0] : null;
+  closeModal('addProjectModal');
+  // Rebuild project list
+  const select = document.getElementById('projectSelect');
+  const projRows = db.exec('SELECT id, name FROM projects ORDER BY name');
+  select.innerHTML = '<option value="">— Select Project —</option>';
+  if (projRows.length && projRows[0].values) {
+    projRows[0].values.forEach(([id, pname]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = pname;
+      select.appendChild(opt);
+    });
+  }
+  // Set value and trigger change
+  if (newId) select.value = String(newId);
+  onProjectChange();
+  // Persist async in background
+  persistDB();
+  toast('Project added!', 'success');
+}
+
+function showManageProjects() {
+  const rows = db.exec('SELECT id, name FROM projects ORDER BY name');
+  const list = document.getElementById('projectList');
+  if (!rows.length || !rows[0].values.length) {
+    list.innerHTML = '<p style="color: var(--text-muted);">No projects yet.</p>';
+  } else {
+    list.innerHTML = rows[0].values.map(([id, name]) => `
+      <div style="display:flex; justify-content:space-between; align-items:center; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.06);">
+        <span style="font-weight:600;">${escapeHtml(name)}</span>
+        <button class="btn btn-danger btn-sm" onclick="deleteProject(${id})">Delete</button>
+      </div>
+    `).join('');
+  }
+  document.getElementById('manageProjectsModal').classList.add('active');
+}
+
+function deleteProject(id) {
+  if (!confirm('Delete this project and all its receipts?')) return;
+  // Delete receipt photos from IDB
+  const rows = db.exec('SELECT photo_key FROM receipts WHERE project_id = ?', [id]);
+  if (rows.length) {
+    rows[0].values.forEach(([key]) => { if (key) idbDelete(key, 'blobs'); });
+  }
+  db.run('DELETE FROM receipts WHERE project_id = ?', [id]);
+  db.run('DELETE FROM projects WHERE id = ?', [id]);
+  persistDB();
+  loadProjects();
+  showManageProjects();
+  toast('Project deleted', 'success');
+}
+
+// ─── Camera Capture ───
+function triggerCapture() {
+  if (!document.getElementById('projectSelect').value) {
+    return toast('Select a project first', 'error');
+  }
+  document.getElementById('fileInput').click();
+}
+
+async function handleCapture(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  event.target.value = '';
+
+  showProcessing('Compressing image...');
+
+  try {
+    // Compress image
+    const { blob, dataUrl } = await compressImage(file);
+    currentPhotoBlob = blob;
+
+    // Generate thumbnail
+    currentThumbnail = await makeThumbnail(file);
+
+    // Show preview
+    document.getElementById('previewImg').src = dataUrl;
+
+    // OCR
+    updateProcessing('Reading receipt text...', 'Extracting vendor, amount, date...');
+    const ocrData = await runOCR(dataUrl);
+
+    // Fill form
+    document.getElementById('fieldVendor').value = ocrData.vendor;
+    document.getElementById('fieldAmount').value = ocrData.amount || '';
+    document.getElementById('fieldDate').value = ocrData.date || todayISO();
+    document.getElementById('fieldDesc').value = ocrData.description;
+
+    hideProcessing();
+    document.getElementById('receiptForm').classList.add('active');
+
+    // Also save to phone
+    saveToPhone(blob, `receipt_${Date.now()}.jpg`);
+  } catch (err) {
+    hideProcessing();
+    console.error('Capture error:', err);
+    toast('Failed to process image', 'error');
+  }
+}
+
+async function compressImage(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const MAX = 1600;
+      let w = img.width, h = img.height;
+      if (w > MAX || h > MAX) {
+        const ratio = Math.min(MAX / w, MAX / h);
+        w = Math.round(w * ratio);
+        h = Math.round(h * ratio);
+      }
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext('2d');
+      ctx.drawImage(img, 0, 0, w, h);
+      canvas.toBlob(blob => {
+        const dataUrl = canvas.toDataURL('image/jpeg', 0.8);
+        resolve({ blob, dataUrl });
+      }, 'image/jpeg', 0.8);
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+async function makeThumbnail(file) {
+  return new Promise((resolve, reject) => {
+    const img = new Image();
+    img.onload = () => {
+      const canvas = document.createElement('canvas');
+      const SIZE = 112;
+      let w = img.width, h = img.height;
+      const ratio = Math.min(SIZE / w, SIZE / h);
+      canvas.width = Math.round(w * ratio);
+      canvas.height = Math.round(h * ratio);
+      canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+      resolve(canvas.toDataURL('image/jpeg', 0.6));
+    };
+    img.onerror = reject;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// ─── OCR ───
+async function runOCR(dataUrl) {
+  try {
+    const result = await Tesseract.recognize(dataUrl, 'eng', {
+      logger: m => {
+        if (m.status === 'recognizing text') {
+          const pct = Math.round((m.progress || 0) * 100);
+          updateProcessing('Reading receipt text...', `${pct}% complete`);
+        }
+      }
+    });
+
+    const text = result.data.text || '';
+    return parseReceiptText(text);
+  } catch (err) {
+    console.warn('OCR failed, using empty fields:', err);
+    return { vendor: '', amount: '', date: '', description: '' };
+  }
+}
+
+function parseReceiptText(text) {
+  const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  let vendor = '', amount = '', date = '', description = '';
+
+  // Vendor: usually the first meaningful line (store name)
+  for (const line of lines) {
+    if (line.length > 2 && !/^\d+$/.test(line) && !/\$/.test(line) && !/^\d{1,2}[\/\-]/.test(line)) {
+      vendor = line;
+      break;
+    }
+  }
+
+  // Amount: find the largest dollar amount (likely the total)
+  const amountRegex = /\$?\s?(\d{1,6}[,.]?\d{0,2})/g;
+  let maxAmount = 0;
+  let match;
+  const fullText = text.replace(/\n/g, ' ');
+  // Look for total-related keywords first
+  const totalMatch = fullText.match(/(?:total|amount\s*due|balance|grand\s*total)[:\s]*\$?\s?(\d{1,6}[,.]?\d{2})/i);
+  if (totalMatch) {
+    maxAmount = parseFloat(totalMatch[1].replace(',', ''));
+  } else {
+    while ((match = amountRegex.exec(fullText)) !== null) {
+      const val = parseFloat(match[1].replace(',', ''));
+      if (val > maxAmount && val < 999999) maxAmount = val;
+    }
+  }
+  if (maxAmount > 0) amount = maxAmount.toFixed(2);
+
+  // Date: find anything that looks like a date
+  const dateMatch = fullText.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+  if (dateMatch) {
+    let [, m, d, y] = dateMatch;
+    if (y.length === 2) y = '20' + y;
+    if (parseInt(m) > 12) [m, d] = [d, m]; // swap if month > 12
+    date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+  }
+
+  // Description: grab a few lines that aren't the vendor or total
+  const descLines = lines.filter(l =>
+    l !== vendor && l.length > 3 && !/total/i.test(l) && !/\$/.test(l)
+  ).slice(0, 2);
+  description = descLines.join(', ');
+
+  return { vendor, amount, date, description };
+}
+
+// ─── Save / Edit Receipts ───
+function cancelReceipt() {
+  document.getElementById('receiptForm').classList.remove('active');
+  currentPhotoBlob = null;
+  currentThumbnail = null;
+}
+
+async function saveReceipt() {
+  const pid = document.getElementById('projectSelect').value;
+  if (!pid) return toast('Select a project', 'error');
+
+  const vendor = document.getElementById('fieldVendor').value.trim();
+  const amount = parseFloat(document.getElementById('fieldAmount').value) || 0;
+  const date = document.getElementById('fieldDate').value || todayISO();
+  const desc = document.getElementById('fieldDesc').value.trim();
+
+  // Save photo blob to IDB
+  const photoKey = 'photo_' + Date.now();
+  if (currentPhotoBlob) {
+    const arrayBuf = await currentPhotoBlob.arrayBuffer();
+    await idbSet(photoKey, arrayBuf, 'blobs');
+  }
+
+  db.run(`INSERT INTO receipts (project_id, vendor, amount, receipt_date, description, thumbnail, photo_key)
+          VALUES (?, ?, ?, ?, ?, ?, ?)`,
+    [pid, vendor, amount, date, desc, currentThumbnail || '', photoKey]);
+  await persistDB();
+
+  document.getElementById('receiptForm').classList.remove('active');
+  currentPhotoBlob = null;
+  currentThumbnail = null;
+  loadReceipts(pid);
+  toast('Receipt saved!', 'success');
+}
+
+function loadReceipts(projectId) {
+  const rows = db.exec(
+    'SELECT id, vendor, amount, receipt_date, description, thumbnail FROM receipts WHERE project_id = ? ORDER BY created_at DESC',
+    [projectId]
+  );
+  const list = document.getElementById('receiptList');
+  const empty = document.getElementById('emptyState');
+  const header = document.getElementById('galleryHeader');
+  const totalBar = document.getElementById('projectTotal');
+
+  if (!rows.length || !rows[0].values.length) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    header.style.display = 'none';
+    totalBar.style.display = 'none';
+    return;
+  }
+
+  empty.style.display = 'none';
+  header.style.display = 'flex';
+  totalBar.style.display = 'flex';
+
+  let total = 0;
+  list.innerHTML = rows[0].values.map(([id, vendor, amount, date, desc, thumb]) => {
+    total += amount || 0;
+    return `
+      <div class="receipt-card" onclick="editReceipt(${id})">
+        ${thumb ? `<img class="thumb" src="${thumb}" alt="Receipt">` : '<div class="thumb" style="background:var(--green-dark);display:flex;align-items:center;justify-content:center;font-size:1.2rem;">&#128451;</div>'}
+        <div class="info">
+          <div class="vendor">${escapeHtml(vendor || 'Unknown Vendor')}</div>
+          <div class="meta">${date || 'No date'}</div>
+          <div class="description">${escapeHtml(desc || '')}</div>
+        </div>
+        <div class="amount">${amount ? '$' + amount.toFixed(2) : '—'}</div>
+      </div>
+    `;
+  }).join('');
+
+  document.getElementById('totalValue').textContent = '$' + total.toFixed(2);
+}
+
+async function editReceipt(id) {
+  editingReceiptId = id;
+  const rows = db.exec('SELECT vendor, amount, receipt_date, description, photo_key, thumbnail FROM receipts WHERE id = ?', [id]);
+  if (!rows.length) return;
+  const [vendor, amount, date, desc, photoKey, thumb] = rows[0].values[0];
+
+  document.getElementById('editVendor').value = vendor || '';
+  document.getElementById('editAmount').value = amount || '';
+  document.getElementById('editDate').value = date || '';
+  document.getElementById('editDesc').value = desc || '';
+
+  // Try to load full photo from IDB
+  const editImg = document.getElementById('editImg');
+  if (photoKey) {
+    const buf = await idbGet(photoKey, 'blobs');
+    if (buf) {
+      const blob = new Blob([buf], { type: 'image/jpeg' });
+      editImg.src = URL.createObjectURL(blob);
+    } else {
+      editImg.src = thumb || '';
+    }
+  } else {
+    editImg.src = thumb || '';
+  }
+
+  document.getElementById('editOverlay').classList.add('active');
+}
+
+async function updateReceipt() {
+  if (!editingReceiptId) return;
+  const vendor = document.getElementById('editVendor').value.trim();
+  const amount = parseFloat(document.getElementById('editAmount').value) || 0;
+  const date = document.getElementById('editDate').value;
+  const desc = document.getElementById('editDesc').value.trim();
+
+  db.run('UPDATE receipts SET vendor=?, amount=?, receipt_date=?, description=? WHERE id=?',
+    [vendor, amount, date, desc, editingReceiptId]);
+  await persistDB();
+  closeEdit();
+  loadReceipts(document.getElementById('projectSelect').value);
+  toast('Receipt updated!', 'success');
+}
+
+async function deleteReceipt() {
+  if (!editingReceiptId) return;
+  if (!confirm('Delete this receipt?')) return;
+  const rows = db.exec('SELECT photo_key FROM receipts WHERE id = ?', [editingReceiptId]);
+  if (rows.length && rows[0].values[0][0]) {
+    await idbDelete(rows[0].values[0][0], 'blobs');
+  }
+  db.run('DELETE FROM receipts WHERE id = ?', [editingReceiptId]);
+  await persistDB();
+  closeEdit();
+  loadReceipts(document.getElementById('projectSelect').value);
+  toast('Receipt deleted', 'success');
+}
+
+function closeEdit() {
+  document.getElementById('editOverlay').classList.remove('active');
+  editingReceiptId = null;
+}
+
+// ─── Summary ───
+function viewSummary() {
+  const pid = document.getElementById('projectSelect').value;
+  if (!pid) return;
+  const pname = document.getElementById('projectSelect').selectedOptions[0].text;
+  // Store current project info for summary page
+  sessionStorage.setItem('summaryProject', JSON.stringify({ id: pid, name: pname }));
+  window.open('summary.html', '_blank');
+}
+
+// ─── Export ───
+async function exportDB() {
+  try {
+    const data = db.export();
+    const blob = new Blob([data], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pine_tree_receipts_${todayISO()}.db`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Database exported!', 'success');
+  } catch (err) {
+    toast('Export failed', 'error');
+  }
+}
+
+// ─── Save to phone ───
+function saveToPhone(blob, filename) {
+  try {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch (err) {
+    console.warn('Save to phone failed:', err);
+  }
+}
+
+// ─── UI Helpers ───
+function closeModal(id) {
+  document.getElementById(id).classList.remove('active');
+}
+
+function showProcessing(msg, sub) {
+  document.getElementById('processingStatus').textContent = msg || 'Processing...';
+  document.getElementById('processingSub').textContent = sub || '';
+  document.getElementById('processingOverlay').classList.add('active');
+}
+
+function updateProcessing(msg, sub) {
+  if (msg) document.getElementById('processingStatus').textContent = msg;
+  if (sub) document.getElementById('processingSub').textContent = sub;
+}
+
+function hideProcessing() {
+  document.getElementById('processingOverlay').classList.remove('active');
+}
+
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  requestAnimationFrame(() => el.classList.add('active'));
+  setTimeout(() => el.classList.remove('active'), 2500);
+}
+
+function todayISO() {
+  return new Date().toISOString().split('T')[0];
+}
+
+function escapeHtml(str) {
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// Close modals on backdrop click
+['addProjectModal', 'manageProjectsModal'].forEach(id => {
+  document.getElementById(id).addEventListener('click', e => {
+    if (e.target === document.getElementById(id)) closeModal(id);
+  });
+});
+
+// Enter key on project name input
+document.getElementById('newProjectName').addEventListener('keypress', e => {
+  if (e.key === 'Enter') addProject();
+});
+
+// Register service worker
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('sw.js').catch(err => console.warn('SW registration failed:', err));
+}
+
+// Go!
+init();
+</script>
+</body>
+</html>
