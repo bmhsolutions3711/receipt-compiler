@@ -190,6 +190,8 @@ body {
 .summary-section .items li.material::before { background: var(--text-muted); }
 .summary-section .items li.action::before { background: var(--danger); }
 .summary-section .items li.cost::before { background: var(--success); }
+.summary-group { margin-top: 12px; }
+.summary-group strong { display: block; font-size: 0.78rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
 
 /* ─── Time Insert Button ─── */
 .time-insert-btn {
@@ -997,39 +999,49 @@ function generateSummary(text) {
     });
   });
 
-  // Generate paragraph recap
+  // Generate conversational recap
   let recap = '';
-  const parts = [];
-  if (timeMentions.length) {
-    const totalH = timeMentions.reduce((sum, t) => sum + t.hours, 0);
-    parts.push(`Spent ${totalH} hour${totalH !== 1 ? 's' : ''} total`);
+  const totalH = timeMentions.reduce((sum, t) => sum + t.hours, 0);
+
+  // Build natural paragraph — reads like a foreman's daily log
+  const recapSentences = [];
+
+  // Opening: what was worked on + time
+  if (tasks.length && totalH) {
+    const taskList = tasks.slice(0, 3).map(t => t.split(/\s+/).slice(0, 5).join(' ').toLowerCase());
+    recapSentences.push(`Spent ${totalH} hour${totalH !== 1 ? 's' : ''} on ${taskList.join(', ')}.`);
+  } else if (totalH) {
+    recapSentences.push(`Logged ${totalH} hour${totalH !== 1 ? 's' : ''} today.`);
+  } else if (tasks.length) {
+    const taskList = tasks.slice(0, 3).map(t => t.split(/\s+/).slice(0, 5).join(' ').toLowerCase());
+    recapSentences.push(`Worked on ${taskList.join(', ')}.`);
+  } else if (sentences.length) {
+    recapSentences.push(sentences[0].length > 120 ? sentences[0].substring(0, 120) + '...' : sentences[0] + '.');
   }
-  if (tasks.length) {
-    const taskNames = tasks.slice(0, 3).map(t => {
-      const words = t.split(/\s+/).slice(0, 6).join(' ');
-      return words.toLowerCase();
-    });
-    parts.push('working on ' + taskNames.join(', '));
+
+  // Materials
+  if (materialsFound.size) {
+    const mats = Array.from(materialsFound).slice(0, 5);
+    recapSentences.push(`Materials used: ${mats.join(', ')}.`);
   }
-  // Get project name if available
-  const pid = document.getElementById('projectSelect').value;
-  if (pid) {
-    const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
-    if (pRows.length && pRows[0].values.length) {
-      parts.push('at ' + pRows[0].values[0][0]);
+
+  // Costs
+  if (costs.length) {
+    const costList = costs.slice(0, 3).map(c => c.amount);
+    recapSentences.push(`Spent ${costList.join(', ')}.`);
+  }
+
+  // Action items — conversational tone
+  if (actions.length) {
+    if (actions.length === 1) {
+      recapSentences.push(`Next up: ${actions[0]}.`);
+    } else {
+      recapSentences.push(`Next up: ${actions.slice(0, 3).join(', ')}.`);
     }
   }
-  if (actions.length) {
-    parts.push('. Need to ' + actions.slice(0, 2).join(' and '));
-  }
-  if (materialsFound.size) {
-    parts.push('. Materials mentioned: ' + Array.from(materialsFound).slice(0, 4).join(', '));
-  }
-  if (parts.length) {
-    recap = parts.join(' ').replace(/\s+/g, ' ').trim();
-    if (!recap.endsWith('.')) recap += '.';
-    recap = recap.charAt(0).toUpperCase() + recap.slice(1);
-  } else {
+
+  recap = recapSentences.join(' ').replace(/\s+/g, ' ').trim();
+  if (!recap) {
     recap = sentences.slice(0, 2).join('. ');
     if (recap && !recap.endsWith('.')) recap += '.';
   }
@@ -1214,16 +1226,13 @@ function showSummaryView(view) {
   document.getElementById('btnDaily').className = view === 'daily' ? 'active' : '';
   document.getElementById('btnWeekly').className = view === 'weekly' ? 'active' : '';
 
-  const dumps = getAllDumpsForView(view);
-  renderSummaryView(dumps);
-}
-
-function getAllDumpsForView(view) {
+  // Gather all raw text from dumps for this period
   let dateClause;
+  let label;
   if (view === 'daily') {
     dateClause = `dump_date = '${selectedDate}'`;
+    label = 'Daily Summary';
   } else {
-    // Mon-Sun of the week containing selectedDate
     const d = new Date(selectedDate + 'T12:00:00');
     const day = d.getDay();
     const monday = new Date(d);
@@ -1233,79 +1242,108 @@ function getAllDumpsForView(view) {
     const monISO = monday.toISOString().split('T')[0];
     const sunISO = sunday.toISOString().split('T')[0];
     dateClause = `dump_date >= '${monISO}' AND dump_date <= '${sunISO}'`;
+    label = 'Weekly Summary (Mon\u2013Sun)';
   }
 
   const rows = db.exec(
-    `SELECT id, project_id, summary, duration_ms, created_at, dump_date FROM voice_dumps WHERE ${dateClause} AND status = 'ended' ORDER BY dump_date, created_at`
+    `SELECT id, project_id, duration_ms FROM voice_dumps WHERE ${dateClause} AND status = 'ended' ORDER BY dump_date, created_at`
   );
 
-  if (!rows.length || !rows[0].values.length) return [];
-
-  return rows[0].values.map(([id, pid, summary, duration, created, dumpDate]) => {
-    const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
-    const fullText = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
-    let projectName = 'General';
-    if (pid) {
-      const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
-      if (pRows.length && pRows[0].values.length) projectName = pRows[0].values[0][0];
-    }
-    let parsedSummary = {};
-    try { parsedSummary = JSON.parse(summary || '{}'); } catch (e) {}
-    return { id, pid, projectName, fullText, summary: parsedSummary, duration, created, dumpDate };
-  });
-}
-
-function renderSummaryView(dumps) {
   const container = document.getElementById('summaryView');
-  if (!dumps.length) {
+  if (!rows.length || !rows[0].values.length) {
     container.innerHTML = '';
     return;
   }
 
-  const isWeekly = currentSummaryView === 'weekly';
-  const label = isWeekly ? 'Weekly Summary (Mon–Sun)' : 'Daily Summary';
-
-  // Aggregate all summaries
-  const allTime = [];
-  const allTasks = [];
-  const allMaterials = new Set();
-  const allActions = [];
-  const allCosts = [];
+  // Combine ALL raw text from all dumps in this period
+  let allText = '';
   let totalDuration = 0;
+  const dumpCount = rows[0].values.length;
+  const projectTexts = {}; // group text by project
 
-  dumps.forEach(d => {
-    const s = d.summary || {};
-    if (s.time) allTime.push(...s.time);
-    if (s.tasks) s.tasks.forEach(t => { if (!allTasks.includes(t)) allTasks.push(t); });
-    if (s.materials) s.materials.forEach(m => allMaterials.add(m));
-    if (s.actions) s.actions.forEach(a => { if (!allActions.includes(a)) allActions.push(a); });
-    if (s.costs) allCosts.push(...s.costs);
-    totalDuration += (d.duration || 0);
+  rows[0].values.forEach(([id, pid, duration]) => {
+    const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
+    const text = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
+    if (text) {
+      allText += (allText ? ' ' : '') + text;
+      let pName = 'General';
+      if (pid) {
+        const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
+        if (pRows.length && pRows[0].values.length) pName = pRows[0].values[0][0];
+      }
+      projectTexts[pName] = (projectTexts[pName] || '') + ' ' + text;
+    }
+    totalDuration += (duration || 0);
   });
 
-  const totalHours = allTime.reduce((sum, t) => sum + t.hours, 0);
+  if (!allText.trim()) {
+    container.innerHTML = '';
+    return;
+  }
 
-  // Build paragraph recap
-  let recap = '';
-  const parts = [];
-  parts.push(`${dumps.length} recording${dumps.length !== 1 ? 's' : ''}`);
-  if (totalHours) parts.push(`${totalHours} hour${totalHours !== 1 ? 's' : ''} mentioned`);
-  if (allTasks.length) parts.push(`tasks: ${allTasks.slice(0, 3).map(t => t.split(/\s+/).slice(0, 4).join(' ').toLowerCase()).join(', ')}`);
-  if (allActions.length) parts.push(`${allActions.length} action item${allActions.length !== 1 ? 's' : ''}`);
-  recap = parts.join(' — ');
+  // Generate fresh summary from combined raw text
+  const summary = generateSummary(allText);
 
+  // Build readable output
   let html = `<div class="summary-section">
     <h4>${escapeHtml(label)}</h4>
-    <div class="recap">${escapeHtml(recap)}</div>
-    <ul class="items">`;
+    <div style="color:var(--text-muted);font-size:0.78rem;margin-bottom:8px">${dumpCount} recording${dumpCount !== 1 ? 's' : ''}${totalDuration ? ' \u2014 ' + formatDuration(totalDuration) + ' total' : ''}</div>`;
 
-  if (allTime.length) allTime.forEach(t => { html += `<li class="time">${t.hours}h — ${escapeHtml(t.context)}</li>`; });
-  if (allTasks.length) allTasks.slice(0, 6).forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
-  if (allMaterials.size) Array.from(allMaterials).forEach(m => { html += `<li class="material">${escapeHtml(m)}</li>`; });
-  if (allActions.length) allActions.forEach(a => { html += `<li class="action">${escapeHtml(a)}</li>`; });
-  if (allCosts.length) allCosts.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} — ${escapeHtml(c.context)}</li>`; });
+  // Recap paragraph
+  if (summary.recap) {
+    html += `<div class="recap">${escapeHtml(summary.recap)}</div>`;
+  }
 
-  html += '</ul></div>';
+  // Time
+  if (summary.time.length) {
+    html += '<div class="summary-group"><strong>Time</strong><ul class="items">';
+    summary.time.forEach(t => { html += `<li class="time">${t.hours}h \u2014 ${escapeHtml(t.context)}</li>`; });
+    html += '</ul></div>';
+  }
+
+  // Tasks
+  if (summary.tasks.length) {
+    html += '<div class="summary-group"><strong>Tasks</strong><ul class="items">';
+    summary.tasks.forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
+    html += '</ul></div>';
+  }
+
+  // Materials
+  if (summary.materials.length) {
+    html += '<div class="summary-group"><strong>Materials</strong><ul class="items">';
+    summary.materials.forEach(m => { html += `<li class="material">${escapeHtml(m)}</li>`; });
+    html += '</ul></div>';
+  }
+
+  // Action Items
+  if (summary.actions.length) {
+    html += '<div class="summary-group"><strong>Action Items</strong><ul class="items">';
+    summary.actions.forEach(a => { html += `<li class="action">${escapeHtml(a)}</li>`; });
+    html += '</ul></div>';
+  }
+
+  // Costs
+  if (summary.costs.length) {
+    html += '<div class="summary-group"><strong>Costs</strong><ul class="items">';
+    summary.costs.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} \u2014 ${escapeHtml(c.context)}</li>`; });
+    html += '</ul></div>';
+  }
+
+  // Per-project breakdown (weekly view or multiple projects)
+  const projectNames = Object.keys(projectTexts);
+  if (projectNames.length > 1) {
+    html += '<div class="summary-group" style="margin-top:16px"><strong>By Project</strong>';
+    projectNames.forEach(pName => {
+      const pSummary = generateSummary(projectTexts[pName]);
+      html += `<div style="margin:8px 0;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--gold)">
+        <div style="font-weight:700;color:var(--gold);font-size:0.85rem;margin-bottom:4px">${escapeHtml(pName)}</div>
+        <div style="font-size:0.82rem;color:var(--text)">${escapeHtml(pSummary.recap || 'No details extracted.')}</div>
+      </div>`;
+    });
+    html += '</div>';
+  }
+
+  html += '</div>';
   container.innerHTML = html;
 }
 
