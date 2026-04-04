@@ -232,12 +232,22 @@ async function init() {
   const container = document.getElementById('content');
   try {
     const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
-    const tx = indexedDB.open('ReceiptCompilerStore', 1);
-    tx.onupgradeneeded = e => e.target.result.createObjectStore('db');
-    const idb = await new Promise((res, rej) => { tx.onsuccess = () => res(tx.result); tx.onerror = rej; });
-    const rtx = idb.transaction('db', 'readonly');
-    const store = rtx.objectStore('db');
-    const saved = await new Promise(res => { const r = store.get('receipt-compiler'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+    const idb = await new Promise((res, rej) => {
+      const req = indexedDB.open('ReceiptCompilerStore', 1);
+      req.onupgradeneeded = () => {
+        const d = req.result;
+        if (!d.objectStoreNames.contains('blobs')) d.createObjectStore('blobs');
+        if (!d.objectStoreNames.contains('meta')) d.createObjectStore('meta');
+      };
+      req.onsuccess = () => res(req.result);
+      req.onerror = () => rej(req.error);
+    });
+    const saved = await new Promise(res => {
+      const rtx = idb.transaction('meta', 'readonly');
+      const r = rtx.objectStore('meta').get('receipt-compiler-db');
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => res(null);
+    });
 
     if (saved) {
       db = new SQL.Database(new Uint8Array(saved));
