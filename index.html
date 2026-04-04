@@ -1714,7 +1714,7 @@ async function sha256(str) {
 
 async function startApp() {
   const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-  if (saved && saved.expiry > Date.now()) { window.location.href = 'braindump.html'; return; }
+  if (saved && saved.expiry > Date.now() && !window.location.search) { window.location.href = 'braindump.html'; return; }
   const gate = document.getElementById('authGate');
   gate.style.display = 'flex';
   const input = document.getElementById('authInput');
