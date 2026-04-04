@@ -1,0 +1,1493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<meta name="theme-color" content="#2d6a4f">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>Pine Tree G.C. — Brain Dump</title>
+<link rel="manifest" href="manifest.json">
+<link rel="icon" href="icons/icon-192.png">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<style>
+:root {
+  --green-dark: #1b4332;
+  --green: #2d6a4f;
+  --green-light: #40916c;
+  --green-pale: #b7e4c7;
+  --gold: #d4a843;
+  --gold-light: #f0d68a;
+  --gold-dark: #b8922e;
+  --bg: #0f1923;
+  --bg-card: #1a2634;
+  --bg-card-hover: #223344;
+  --text: #e8edf2;
+  --text-muted: #8899aa;
+  --danger: #e74c3c;
+  --danger-bg: rgba(231,76,60,0.15);
+  --success: #2ecc71;
+  --success-bg: rgba(46,204,113,0.15);
+  --radius: 14px;
+  --radius-sm: 8px;
+  --shadow: 0 4px 24px rgba(0,0,0,0.3);
+  --shadow-sm: 0 2px 8px rgba(0,0,0,0.2);
+}
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+body {
+  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  min-height: 100vh;
+  -webkit-font-smoothing: antialiased;
+}
+
+.app {
+  max-width: 480px;
+  margin: 0 auto;
+  padding: 0 16px 120px;
+}
+
+/* ─── Header ─── */
+.header {
+  text-align: center;
+  padding: 24px 0 16px;
+  border-bottom: 1px solid rgba(255,255,255,0.06);
+  margin-bottom: 20px;
+}
+.header h1 { font-size: 1.6rem; font-weight: 800; color: var(--green-pale); }
+.header .subtitle { font-size: 0.85rem; color: var(--gold); font-weight: 600; text-transform: uppercase; letter-spacing: 2px; margin-top: 4px; }
+.nav-links { display: flex; justify-content: center; gap: 16px; margin-top: 10px; }
+.nav-links a { font-size: 0.75rem; color: var(--green-light); text-decoration: none; font-weight: 600; }
+.nav-links a:hover { color: var(--gold); }
+
+/* ─── Buttons ─── */
+.btn { padding: 14px 20px; border: none; border-radius: var(--radius-sm); font-family: inherit; font-size: 0.9rem; font-weight: 600; cursor: pointer; transition: all 0.2s; display: inline-flex; align-items: center; gap: 6px; }
+.btn:active { transform: scale(0.96); }
+.btn-gold { background: var(--gold); color: var(--green-dark); }
+.btn-gold:hover { background: var(--gold-light); }
+.btn-green { background: var(--green); color: white; }
+.btn-green:hover { background: var(--green-light); }
+.btn-outline { background: transparent; border: 2px solid var(--green); color: var(--green-light); }
+.btn-outline:hover { background: rgba(45,106,79,0.15); }
+.btn-danger { background: var(--danger); color: white; }
+.btn-sm { padding: 8px 14px; font-size: 0.8rem; }
+.btn-block { width: 100%; justify-content: center; }
+
+/* ─── Date Navigation ─── */
+.date-nav {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 16px;
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 10px 14px;
+  border: 1px solid rgba(255,255,255,0.06);
+}
+.date-nav button {
+  background: none; border: none; color: var(--green-light); font-size: 1.4rem;
+  cursor: pointer; padding: 4px 8px; border-radius: var(--radius-sm); line-height: 1;
+}
+.date-nav button:hover { background: rgba(255,255,255,0.06); }
+.date-nav .date-display {
+  flex: 1; text-align: center; font-weight: 700; font-size: 0.95rem; color: var(--text);
+}
+.date-nav .date-display.is-today { color: var(--gold); }
+.date-nav input[type="date"] {
+  position: absolute; opacity: 0; width: 0; height: 0;
+}
+
+/* ─── Project Selector ─── */
+.project-bar { display: flex; gap: 10px; margin-bottom: 16px; }
+.project-bar select {
+  flex: 1; padding: 12px 14px; border-radius: var(--radius-sm); border: 2px solid var(--green);
+  background: var(--bg-card); color: var(--text); font-size: 0.95rem; font-family: inherit;
+  font-weight: 500; appearance: none; cursor: pointer;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2340916c' stroke-width='2' fill='none'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center;
+}
+.project-bar select:focus { outline: none; border-color: var(--gold); box-shadow: 0 0 0 3px rgba(212,168,67,0.2); }
+
+/* ─── Mic Controls ─── */
+.mic-area { text-align: center; margin-bottom: 20px; }
+.mic-btn {
+  width: 80px; height: 80px; border-radius: 50%; border: 4px solid var(--green);
+  background: var(--bg-card); color: var(--green-pale); font-size: 2rem;
+  cursor: pointer; transition: all 0.2s; position: relative; display: inline-flex;
+  align-items: center; justify-content: center;
+}
+.mic-btn:hover { border-color: var(--green-light); background: var(--green-dark); }
+.mic-btn.recording {
+  border-color: var(--danger); background: var(--danger-bg);
+  animation: pulse-ring 1.5s ease-in-out infinite;
+}
+@keyframes pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(231,76,60,0.4); }
+  50% { box-shadow: 0 0 0 12px rgba(231,76,60,0); }
+}
+.mic-status { font-size: 0.82rem; color: var(--text-muted); margin-top: 10px; min-height: 20px; }
+.mic-status.listening { color: var(--danger); font-weight: 600; }
+
+/* ─── Live Transcript ─── */
+.transcript-live {
+  background: var(--bg-card); border-radius: var(--radius); padding: 16px;
+  margin-bottom: 16px; min-height: 80px; max-height: 200px; overflow-y: auto;
+  border: 2px solid rgba(255,255,255,0.06); font-size: 0.95rem; line-height: 1.6;
+  display: none;
+}
+.transcript-live.active { display: block; border-color: var(--danger); }
+.transcript-live .interim { color: var(--text-muted); font-style: italic; }
+.transcript-live .final { color: var(--text); }
+
+/* ─── End Session Button ─── */
+.end-session-bar { text-align: center; margin-bottom: 24px; display: none; }
+
+/* ─── Dump Cards ─── */
+.section-label {
+  font-size: 0.72rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px;
+  color: var(--text-muted); margin-bottom: 10px; margin-top: 24px;
+}
+.dump-card {
+  background: var(--bg-card); border-radius: var(--radius); padding: 14px 16px;
+  margin-bottom: 10px; border: 1px solid rgba(255,255,255,0.06);
+  cursor: pointer; transition: border-color 0.15s;
+}
+.dump-card:hover { border-color: var(--green); }
+.dump-card .meta {
+  display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;
+}
+.dump-card .time { font-size: 0.82rem; font-weight: 700; color: var(--gold); }
+.dump-card .project-tag { font-size: 0.7rem; color: var(--green-light); font-weight: 600; }
+.dump-card .duration { font-size: 0.7rem; color: var(--text-muted); }
+.dump-card .preview { font-size: 0.85rem; color: var(--text-muted); line-height: 1.4; }
+
+/* ─── Expanded Dump ─── */
+.dump-expanded {
+  background: var(--bg-card); border-radius: var(--radius); padding: 20px;
+  margin-bottom: 16px; border: 2px solid var(--green);
+}
+.dump-expanded .full-text { font-size: 0.92rem; line-height: 1.7; color: var(--text); margin-bottom: 16px; white-space: pre-wrap; }
+.dump-expanded .chunk-time { font-size: 0.7rem; color: var(--text-muted); margin-right: 8px; }
+
+/* ─── Summary ─── */
+.summary-section {
+  background: var(--bg-card); border-radius: var(--radius); padding: 16px;
+  margin-bottom: 16px; border-left: 4px solid var(--gold);
+}
+.summary-section h4 { font-size: 0.85rem; color: var(--gold); margin-bottom: 10px; font-weight: 700; }
+.summary-section .recap { font-size: 0.9rem; color: var(--text); line-height: 1.6; margin-bottom: 12px; font-style: italic; }
+.summary-section .items { list-style: none; }
+.summary-section .items li {
+  font-size: 0.85rem; color: var(--text-muted); padding: 4px 0; padding-left: 16px;
+  position: relative;
+}
+.summary-section .items li::before { content: ''; position: absolute; left: 0; top: 11px; width: 6px; height: 6px; border-radius: 50%; }
+.summary-section .items li.time::before { background: var(--green-light); }
+.summary-section .items li.task::before { background: var(--gold); }
+.summary-section .items li.material::before { background: var(--text-muted); }
+.summary-section .items li.action::before { background: var(--danger); }
+.summary-section .items li.cost::before { background: var(--success); }
+
+/* ─── Time Insert Button ─── */
+.time-insert-btn {
+  display: inline-flex; align-items: center; gap: 4px;
+  padding: 4px 10px; font-size: 0.75rem; font-weight: 600; border: 1px solid var(--green);
+  background: rgba(45,106,79,0.15); color: var(--green-light); border-radius: 20px;
+  cursor: pointer; margin-left: 8px; transition: all 0.15s;
+}
+.time-insert-btn:hover { background: var(--green); color: white; }
+.time-insert-btn.inserted { background: var(--success-bg); border-color: var(--success); color: var(--success); cursor: default; pointer-events: none; }
+
+/* ─── Daily/Weekly Summary ─── */
+.summary-toggle { display: flex; gap: 8px; margin-bottom: 16px; }
+.summary-toggle button {
+  flex: 1; padding: 10px; font-size: 0.82rem; font-weight: 600; border-radius: var(--radius-sm);
+  cursor: pointer; transition: all 0.15s; font-family: inherit; border: 2px solid var(--green);
+  background: transparent; color: var(--green-light);
+}
+.summary-toggle button.active { background: var(--green); color: white; border-color: var(--green); }
+
+/* ─── Project Snapshot ─── */
+.snapshot-section { margin-top: 24px; }
+.snapshot-card {
+  background: var(--bg-card); border-radius: var(--radius-sm); padding: 12px 14px;
+  margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;
+  border: 1px solid rgba(255,255,255,0.04);
+}
+.snapshot-card .name { font-size: 0.85rem; font-weight: 600; color: var(--text); }
+.snapshot-card .stats { display: flex; gap: 12px; }
+.snapshot-card .stat { font-size: 0.75rem; color: var(--text-muted); }
+.snapshot-card .stat strong { color: var(--gold); }
+
+/* ─── Footer ─── */
+.footer { text-align: center; padding: 32px 0 16px; border-top: 1px solid rgba(255,255,255,0.04); margin-top: 32px; }
+.powered-by { font-size: 0.65rem; color: var(--text-muted); opacity: 0.5; }
+.powered-by .brand { font-weight: 700; }
+.powered-by .brand span { color: var(--gold-dark); }
+.legal-link { display: inline-block; margin-top: 6px; font-size: 0.65rem; color: var(--text-muted); opacity: 0.4; text-decoration: underline; }
+.legal-link:hover { opacity: 0.7; }
+
+/* ─── Bottom Nav ─── */
+.bottom-nav {
+  position: fixed; bottom: 0; left: 0; right: 0;
+  background: var(--bg-card); border-top: 1px solid rgba(255,255,255,0.08);
+  display: flex; justify-content: center; gap: 8px; padding: 10px 16px;
+  z-index: 100;
+}
+.bottom-nav .btn { font-size: 0.8rem; padding: 10px 16px; }
+
+/* ─── Toast ─── */
+.toast {
+  position: fixed; bottom: 80px; left: 50%; transform: translateX(-50%) translateY(20px);
+  padding: 12px 24px; border-radius: var(--radius); font-size: 0.85rem; font-weight: 600;
+  font-family: inherit; opacity: 0; transition: all 0.3s; z-index: 300; pointer-events: none;
+  white-space: nowrap;
+}
+.toast.success { background: var(--success-bg); color: var(--success); border: 1px solid var(--success); }
+.toast.error { background: var(--danger-bg); color: var(--danger); border: 1px solid var(--danger); }
+.toast.active { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+/* ─── Recovery Banner ─── */
+.recovery-banner {
+  background: rgba(212,168,67,0.15); border: 2px solid var(--gold); border-radius: var(--radius);
+  padding: 16px; margin-bottom: 16px; display: none;
+}
+.recovery-banner h4 { font-size: 0.9rem; color: var(--gold); margin-bottom: 8px; }
+.recovery-banner p { font-size: 0.82rem; color: var(--text-muted); margin-bottom: 12px; }
+.recovery-banner .actions { display: flex; gap: 8px; }
+
+/* ─── Empty State ─── */
+.empty-state { text-align: center; padding: 40px 20px; color: var(--text-muted); }
+.empty-state .icon { font-size: 2.5rem; margin-bottom: 12px; }
+.empty-state p { font-size: 0.9rem; line-height: 1.5; }
+
+/* ─── Auth Gate ─── */
+#authGate {
+  position: fixed; inset: 0; z-index: 9999; background: var(--bg);
+  display: flex; align-items: center; justify-content: center; padding: 20px;
+}
+.auth-card {
+  background: var(--bg-card); border-radius: var(--radius);
+  padding: 40px 28px; max-width: 360px; width: 100%; text-align: center;
+  box-shadow: var(--shadow); border: 1px solid rgba(255,255,255,0.08);
+}
+.auth-logo { font-size: 2.8rem; margin-bottom: 12px; }
+.auth-card h2 { color: var(--green-pale); font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+.auth-subtitle { color: var(--text-muted); font-size: 0.88rem; margin-bottom: 28px; }
+#authInput {
+  width: 100%; padding: 14px 16px; background: var(--bg);
+  border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-sm);
+  color: var(--text); font-size: 1rem; margin-bottom: 12px; font-family: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+#authInput:focus { outline: none; border-color: var(--green-light); }
+#authBtn {
+  width: 100%; padding: 14px; background: var(--green); color: #fff;
+  border: none; border-radius: var(--radius-sm); font-size: 1rem; font-weight: 700;
+  cursor: pointer; font-family: inherit; transition: background 0.15s;
+}
+#authBtn:hover { background: var(--green-light); }
+#authBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+.auth-error { color: var(--danger); font-size: 0.85rem; margin-top: 12px; min-height: 20px; }
+.auth-footer-note { color: var(--text-muted); font-size: 0.72rem; margin-top: 16px; letter-spacing: 0.5px; }
+</style>
+</head>
+<body>
+
+<!-- Auth Gate -->
+<div id="authGate" style="display:none">
+  <div class="auth-card">
+    <div class="auth-logo">&#127794;</div>
+    <h2>Pine Tree G.C.</h2>
+    <p class="auth-subtitle">Enter your email or access password</p>
+    <input type="text" id="authInput" placeholder="Email or password" autocomplete="off" autocapitalize="none">
+    <button id="authBtn" onclick="handleAuthSubmit()">Access App</button>
+    <p id="authError" class="auth-error"></p>
+    <p class="auth-footer-note">Powered by THEAI TRUCKER &bull; BMH Solutions LLC</p>
+  </div>
+</div>
+
+<div class="app">
+
+  <!-- Header -->
+  <div class="header">
+    <h1>&#127794; Pine Tree G.C.</h1>
+    <div class="subtitle">Brain Dump</div>
+    <div class="nav-links">
+      <a href="index.html">&#128247; Receipts</a>
+      <a href="timetracker.html">&#9201; Time Tracker</a>
+      <a href="time-summary.html">&#128196; Time Summary</a>
+    </div>
+  </div>
+
+  <!-- Recovery Banner -->
+  <div class="recovery-banner" id="recoveryBanner">
+    <h4>&#128260; Unsaved Recording Found</h4>
+    <p id="recoveryInfo">A recording was interrupted. Your words are safe.</p>
+    <div class="actions">
+      <button class="btn btn-gold btn-sm" onclick="resumeRecovery()">Resume</button>
+      <button class="btn btn-green btn-sm" onclick="saveRecovery()">Save &amp; Close</button>
+      <button class="btn btn-outline btn-sm" onclick="dismissRecovery()">Discard</button>
+    </div>
+  </div>
+
+  <!-- Date Navigation -->
+  <div class="date-nav">
+    <button onclick="changeDate(-1)" title="Previous day">&#8249;</button>
+    <div class="date-display is-today" id="dateDisplay" onclick="document.getElementById('datePicker').showPicker ? document.getElementById('datePicker').showPicker() : document.getElementById('datePicker').click()">Today</div>
+    <button onclick="changeDate(1)" title="Next day">&#8250;</button>
+    <input type="date" id="datePicker" onchange="setDate(this.value)">
+  </div>
+
+  <!-- Project Selector (optional) -->
+  <div class="project-bar">
+    <select id="projectSelect">
+      <option value="">— No Project (General) —</option>
+    </select>
+    <button class="btn btn-gold btn-sm" onclick="showAddProject()">+ New</button>
+  </div>
+
+  <!-- Mic Controls -->
+  <div class="mic-area">
+    <button class="mic-btn" id="micBtn" onclick="toggleMic()">&#127908;</button>
+    <div class="mic-status" id="micStatus">Tap to start recording</div>
+  </div>
+
+  <!-- Live Transcript -->
+  <div class="transcript-live" id="liveTranscript">
+    <span class="final" id="liveFinal"></span>
+    <span class="interim" id="liveInterim"></span>
+  </div>
+
+  <!-- End Session -->
+  <div class="end-session-bar" id="endSessionBar">
+    <button class="btn btn-gold btn-block" onclick="endSession()">&#9724; End &amp; Summarize</button>
+  </div>
+
+  <!-- Daily / Weekly Summary Toggle -->
+  <div class="summary-toggle" id="summaryToggle" style="display:none">
+    <button class="active" onclick="showSummaryView('daily')" id="btnDaily">Daily Summary</button>
+    <button onclick="showSummaryView('weekly')" id="btnWeekly">Weekly Summary</button>
+  </div>
+
+  <!-- Summary View Container -->
+  <div id="summaryView"></div>
+
+  <!-- Today's Dumps -->
+  <div id="dumpList"></div>
+
+  <!-- Empty State -->
+  <div class="empty-state" id="emptyState" style="display:none">
+    <div class="icon">&#127908;</div>
+    <p>No recordings for this day.<br>Tap the mic and start talking!</p>
+  </div>
+
+  <!-- Project Snapshot -->
+  <div class="snapshot-section" id="snapshotSection">
+    <div class="section-label">Project Snapshot</div>
+    <div id="snapshotCards"></div>
+  </div>
+
+  <!-- Footer -->
+  <div class="footer">
+    <div class="powered-by">Powered by <span class="brand">THE AI<span>TRUCKER</span></span></div>
+    <div class="powered-by" style="margin-top:4px;">For organizational purposes only — not tax, accounting, or legal advice.</div>
+    <a href="terms.html" class="legal-link">Terms of Service</a>
+  </div>
+
+</div>
+
+<!-- Bottom Nav -->
+<div class="bottom-nav">
+  <a href="index.html" class="btn btn-outline btn-sm">&#128247; Receipts</a>
+  <a href="timetracker.html" class="btn btn-outline btn-sm">&#9201; Time</a>
+  <button class="btn btn-outline btn-sm" onclick="exportDB()">&#128230; Export</button>
+</div>
+
+<!-- Add Project Modal -->
+<div style="display:none;position:fixed;inset:0;background:rgba(15,25,35,0.92);z-index:200;align-items:center;justify-content:center;padding:20px" id="addProjectModal">
+  <div style="background:var(--bg-card);border-radius:var(--radius);padding:24px;width:100%;max-width:400px">
+    <h3 style="color:var(--gold);margin-bottom:16px">&#128204; Add New Project</h3>
+    <div style="margin-bottom:14px">
+      <label style="font-size:0.75rem;font-weight:600;color:var(--text-muted);text-transform:uppercase;letter-spacing:1px;display:block;margin-bottom:6px">Project Name</label>
+      <input type="text" id="newProjectName" placeholder="e.g. Smith Residence" style="width:100%;padding:12px 14px;border:2px solid rgba(255,255,255,0.08);border-radius:var(--radius-sm);background:var(--bg);color:var(--text);font-family:inherit;font-size:1rem">
+    </div>
+    <div style="display:flex;gap:10px;margin-top:20px">
+      <button class="btn btn-outline" style="flex:1" onclick="closeModal()">Cancel</button>
+      <button class="btn btn-gold" style="flex:1" onclick="addProject()">Add Project</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+let db = null;
+let recognition = null;
+let isRecording = false;
+let activeDumpId = null;
+let chunkIndex = 0;
+let fullTranscript = '';
+let silenceTimer = null;
+let recordingStartTime = null;
+let selectedDate = todayISO();
+let expandedDumpId = null;
+let currentSummaryView = 'daily';
+
+const SILENCE_TIMEOUT = 5000;
+const LS_ACTIVE_KEY = 'ptgc_active_dump';
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+async function init() {
+  try {
+    const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+    const saved = await idbGet('receipt-compiler-db');
+    if (saved) {
+      db = new SQL.Database(new Uint8Array(saved));
+    } else {
+      db = new SQL.Database();
+    }
+
+    // Always run ALL migrations unconditionally
+    db.run(`CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    )`);
+    db.run(`CREATE TABLE IF NOT EXISTS receipts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      vendor TEXT DEFAULT '',
+      amount REAL DEFAULT 0,
+      receipt_date TEXT DEFAULT '',
+      description TEXT DEFAULT '',
+      thumbnail TEXT DEFAULT '',
+      photo_key TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    )`);
+    db.run(`CREATE TABLE IF NOT EXISTS time_entries (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      hours REAL NOT NULL,
+      entry_date TEXT DEFAULT '',
+      notes TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    )`);
+    db.run(`CREATE TABLE IF NOT EXISTS voice_dumps (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER,
+      dump_date TEXT NOT NULL,
+      status TEXT DEFAULT 'active',
+      summary TEXT DEFAULT '',
+      duration_ms INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    )`);
+    db.run(`CREATE TABLE IF NOT EXISTS voice_chunks (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      dump_id INTEGER NOT NULL,
+      text TEXT NOT NULL,
+      chunk_index INTEGER DEFAULT 0,
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (dump_id) REFERENCES voice_dumps(id)
+    )`);
+    await persistDB();
+
+    loadProjects();
+    const lastPid = localStorage.getItem('ptgc_last_project');
+    if (lastPid) document.getElementById('projectSelect').value = lastPid;
+
+    updateDateDisplay();
+    checkRecovery();
+    loadDumps();
+    loadSnapshot();
+
+    toast('Ready!', 'success');
+  } catch (err) {
+    console.error('Init failed:', err);
+    toast('Failed to initialize: ' + (err.message || err), 'error');
+  }
+}
+
+// ═══════════════════════════════════════════
+//  INDEXEDDB HELPERS (shared store)
+// ═══════════════════════════════════════════
+function idbOpen() {
+  return new Promise((resolve, reject) => {
+    const req = indexedDB.open('ReceiptCompilerStore', 1);
+    req.onupgradeneeded = () => {
+      const idb = req.result;
+      if (!idb.objectStoreNames.contains('blobs')) idb.createObjectStore('blobs');
+      if (!idb.objectStoreNames.contains('meta')) idb.createObjectStore('meta');
+    };
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function idbSet(key, value, store = 'meta') {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(store, 'readwrite');
+    tx.objectStore(store).put(value, key);
+    tx.oncomplete = () => resolve();
+    tx.onerror = () => reject(tx.error);
+  });
+}
+async function idbGet(key, store = 'meta') {
+  const idb = await idbOpen();
+  return new Promise((resolve, reject) => {
+    const tx = idb.transaction(store, 'readonly');
+    const req = tx.objectStore(store).get(key);
+    req.onsuccess = () => resolve(req.result);
+    req.onerror = () => reject(req.error);
+  });
+}
+async function persistDB() {
+  const data = db.export();
+  await idbSet('receipt-compiler-db', data.buffer);
+}
+
+// ═══════════════════════════════════════════
+//  DATE NAVIGATION
+// ═══════════════════════════════════════════
+function todayISO() { return new Date().toISOString().split('T')[0]; }
+
+function formatDateLong(iso) {
+  const d = new Date(iso + 'T12:00:00');
+  return d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+}
+
+function formatDate(iso) {
+  if (!iso) return '';
+  const [y, m, d] = iso.split('-');
+  return `${m}/${d}/${y}`;
+}
+
+function formatTime(isoDatetime) {
+  if (!isoDatetime) return '';
+  const d = new Date(isoDatetime.replace(' ', 'T'));
+  return d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit', hour12: true });
+}
+
+function changeDate(offset) {
+  const d = new Date(selectedDate + 'T12:00:00');
+  d.setDate(d.getDate() + offset);
+  selectedDate = d.toISOString().split('T')[0];
+  updateDateDisplay();
+  loadDumps();
+}
+
+function setDate(val) {
+  if (val) {
+    selectedDate = val;
+    updateDateDisplay();
+    loadDumps();
+  }
+}
+
+function updateDateDisplay() {
+  const el = document.getElementById('dateDisplay');
+  const isToday = selectedDate === todayISO();
+  el.textContent = isToday ? 'Today — ' + formatDateLong(selectedDate) : formatDateLong(selectedDate);
+  el.className = 'date-display' + (isToday ? ' is-today' : '');
+  document.getElementById('datePicker').value = selectedDate;
+}
+
+// ═══════════════════════════════════════════
+//  WEB SPEECH API — RECORDING
+// ═══════════════════════════════════════════
+function initSpeech() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    toast('Voice not supported in this browser', 'error');
+    return false;
+  }
+  recognition = new SR();
+  recognition.continuous = true;
+  recognition.interimResults = true;
+  recognition.lang = 'en-US';
+
+  recognition.onresult = (event) => {
+    let interimText = '';
+    for (let i = event.resultIndex; i < event.results.length; i++) {
+      const result = event.results[i];
+      if (result.isFinal) {
+        const text = result[0].transcript.trim();
+        if (text) {
+          fullTranscript += (fullTranscript ? ' ' : '') + text;
+          saveChunk(text);
+          renderLiveTranscript();
+        }
+      } else {
+        interimText += result[0].transcript;
+      }
+    }
+    document.getElementById('liveInterim').textContent = interimText;
+
+    // Reset silence timer
+    if (silenceTimer) clearTimeout(silenceTimer);
+    silenceTimer = setTimeout(() => {
+      setMicStatus('Listening... (paused — keep talking or tap End)');
+    }, SILENCE_TIMEOUT);
+  };
+
+  recognition.onerror = (event) => {
+    if (event.error === 'no-speech') {
+      setMicStatus('No speech detected. Keep talking or tap mic to stop.');
+    } else if (event.error === 'not-allowed') {
+      setMicStatus('Mic access denied. Check browser permissions.');
+      isRecording = false;
+      updateMicUI();
+    } else if (event.error !== 'aborted') {
+      setMicStatus('Voice error: ' + event.error);
+    }
+  };
+
+  recognition.onend = () => {
+    // Auto-restart if still recording (Android Chrome stops after ~60s)
+    if (isRecording) {
+      try { recognition.start(); } catch (e) { /* already started */ }
+    }
+  };
+
+  return true;
+}
+
+function toggleMic() {
+  if (isRecording) {
+    stopRecording();
+  } else {
+    startRecording();
+  }
+}
+
+async function startRecording() {
+  if (!recognition && !initSpeech()) return;
+
+  // Create new dump record if not resuming
+  if (!activeDumpId) {
+    const pid = document.getElementById('projectSelect').value || null;
+    db.run('INSERT INTO voice_dumps (project_id, dump_date, status) VALUES (?, ?, ?)',
+      [pid, selectedDate, 'active']);
+    const rows = db.exec('SELECT last_insert_rowid()');
+    activeDumpId = rows[0].values[0][0];
+    chunkIndex = 0;
+    fullTranscript = '';
+    recordingStartTime = Date.now();
+    await persistDB();
+    saveToLocalStorage();
+  }
+
+  try {
+    recognition.start();
+    isRecording = true;
+    updateMicUI();
+    setMicStatus('Listening...');
+    document.getElementById('liveTranscript').classList.add('active');
+    document.getElementById('endSessionBar').style.display = 'block';
+  } catch (err) {
+    toast('Mic error: ' + (err.message || err), 'error');
+  }
+}
+
+function stopRecording() {
+  isRecording = false;
+  if (recognition) {
+    try { recognition.stop(); } catch (e) {}
+  }
+  if (silenceTimer) clearTimeout(silenceTimer);
+  updateMicUI();
+  setMicStatus('Paused — tap mic to continue or End to finish');
+}
+
+function updateMicUI() {
+  const btn = document.getElementById('micBtn');
+  const status = document.getElementById('micStatus');
+  if (isRecording) {
+    btn.classList.add('recording');
+    status.classList.add('listening');
+  } else {
+    btn.classList.remove('recording');
+    status.classList.remove('listening');
+  }
+}
+
+function setMicStatus(text) {
+  document.getElementById('micStatus').textContent = text;
+}
+
+function renderLiveTranscript() {
+  document.getElementById('liveFinal').textContent = fullTranscript;
+  const el = document.getElementById('liveTranscript');
+  el.scrollTop = el.scrollHeight;
+}
+
+// ═══════════════════════════════════════════
+//  CHUNK SAVING (immediate persistence)
+// ═══════════════════════════════════════════
+async function saveChunk(text) {
+  if (!activeDumpId || !text) return;
+  try {
+    db.run('INSERT INTO voice_chunks (dump_id, text, chunk_index) VALUES (?, ?, ?)',
+      [activeDumpId, text, chunkIndex++]);
+    await persistDB();
+    saveToLocalStorage();
+  } catch (err) {
+    console.error('Chunk save failed:', err);
+    // localStorage backup is our safety net
+    saveToLocalStorage();
+  }
+}
+
+function saveToLocalStorage() {
+  if (!activeDumpId) return;
+  const backup = {
+    dumpId: activeDumpId,
+    projectId: document.getElementById('projectSelect').value || null,
+    date: selectedDate,
+    transcript: fullTranscript,
+    chunkIndex: chunkIndex,
+    startTime: recordingStartTime,
+    savedAt: Date.now()
+  };
+  localStorage.setItem(LS_ACTIVE_KEY, JSON.stringify(backup));
+}
+
+function clearLocalStorageBackup() {
+  localStorage.removeItem(LS_ACTIVE_KEY);
+}
+
+// ═══════════════════════════════════════════
+//  RECOVERY
+// ═══════════════════════════════════════════
+function checkRecovery() {
+  // Check SQLite for active dumps
+  const active = db.exec("SELECT id, dump_date, created_at FROM voice_dumps WHERE status = 'active' ORDER BY id DESC LIMIT 1");
+  // Check localStorage backup
+  const lsBackup = JSON.parse(localStorage.getItem(LS_ACTIVE_KEY) || 'null');
+
+  if (active.length && active[0].values.length) {
+    const [dId, dDate, dCreated] = active[0].values[0];
+    // Load chunks for this dump
+    const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [dId]);
+    const text = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
+    const wordCount = text.split(/\s+/).filter(w => w).length;
+
+    document.getElementById('recoveryInfo').textContent =
+      `Recording from ${formatTime(dCreated)} on ${formatDate(dDate)} — ${wordCount} words captured.`;
+    document.getElementById('recoveryBanner').style.display = 'block';
+
+    // Stash for resume
+    window._recoveryDump = { id: dId, date: dDate, text, chunkCount: chunks.length ? chunks[0].values.length : 0 };
+  } else if (lsBackup && lsBackup.transcript) {
+    // SQLite lost it but localStorage has it — recreate
+    document.getElementById('recoveryInfo').textContent =
+      `Recovered from backup — ${lsBackup.transcript.split(/\s+/).filter(w => w).length} words found.`;
+    document.getElementById('recoveryBanner').style.display = 'block';
+    window._recoveryDump = { fromLS: true, backup: lsBackup };
+  }
+}
+
+async function resumeRecovery() {
+  const rec = window._recoveryDump;
+  if (!rec) return;
+  document.getElementById('recoveryBanner').style.display = 'none';
+
+  if (rec.fromLS) {
+    // Recreate dump from localStorage
+    const b = rec.backup;
+    db.run('INSERT INTO voice_dumps (project_id, dump_date, status) VALUES (?, ?, ?)',
+      [b.projectId, b.date, 'active']);
+    const rows = db.exec('SELECT last_insert_rowid()');
+    activeDumpId = rows[0].values[0][0];
+    fullTranscript = b.transcript;
+    chunkIndex = b.chunkIndex || 0;
+    recordingStartTime = b.startTime || Date.now();
+    // Save transcript as one big chunk
+    db.run('INSERT INTO voice_chunks (dump_id, text, chunk_index) VALUES (?, ?, ?)',
+      [activeDumpId, b.transcript, 0]);
+    chunkIndex = 1;
+    await persistDB();
+  } else {
+    activeDumpId = rec.id;
+    fullTranscript = rec.text;
+    chunkIndex = rec.chunkCount;
+    recordingStartTime = Date.now();
+    selectedDate = rec.date;
+    updateDateDisplay();
+  }
+
+  renderLiveTranscript();
+  document.getElementById('liveTranscript').classList.add('active');
+  document.getElementById('endSessionBar').style.display = 'block';
+  setMicStatus('Recording resumed — tap mic to continue');
+  toast('Recording resumed!', 'success');
+}
+
+async function saveRecovery() {
+  const rec = window._recoveryDump;
+  if (!rec) return;
+  document.getElementById('recoveryBanner').style.display = 'none';
+
+  if (rec.fromLS) {
+    const b = rec.backup;
+    db.run('INSERT INTO voice_dumps (project_id, dump_date, status, duration_ms) VALUES (?, ?, ?, ?)',
+      [b.projectId, b.date, 'ended', b.savedAt - (b.startTime || b.savedAt)]);
+    const rows = db.exec('SELECT last_insert_rowid()');
+    const dId = rows[0].values[0][0];
+    db.run('INSERT INTO voice_chunks (dump_id, text, chunk_index) VALUES (?, ?, ?)',
+      [dId, b.transcript, 0]);
+    const summary = generateSummary(b.transcript);
+    db.run('UPDATE voice_dumps SET summary = ? WHERE id = ?', [JSON.stringify(summary), dId]);
+  } else {
+    const summary = generateSummary(rec.text);
+    const duration = Date.now() - (recordingStartTime || Date.now());
+    db.run('UPDATE voice_dumps SET status = ?, summary = ?, duration_ms = ? WHERE id = ?',
+      ['ended', JSON.stringify(summary), duration, rec.id]);
+  }
+  await persistDB();
+  clearLocalStorageBackup();
+  loadDumps();
+  toast('Recording saved!', 'success');
+}
+
+function dismissRecovery() {
+  const rec = window._recoveryDump;
+  if (!rec) return;
+  document.getElementById('recoveryBanner').style.display = 'none';
+
+  if (rec.fromLS) {
+    clearLocalStorageBackup();
+  } else {
+    db.run('DELETE FROM voice_chunks WHERE dump_id = ?', [rec.id]);
+    db.run('DELETE FROM voice_dumps WHERE id = ?', [rec.id]);
+    persistDB();
+    clearLocalStorageBackup();
+  }
+  toast('Recording discarded', 'success');
+}
+
+// ═══════════════════════════════════════════
+//  END SESSION & SUMMARIZE
+// ═══════════════════════════════════════════
+async function endSession() {
+  stopRecording();
+  if (!activeDumpId || !fullTranscript.trim()) {
+    // Nothing to save — clean up
+    if (activeDumpId) {
+      db.run('DELETE FROM voice_chunks WHERE dump_id = ?', [activeDumpId]);
+      db.run('DELETE FROM voice_dumps WHERE id = ?', [activeDumpId]);
+      await persistDB();
+    }
+    activeDumpId = null;
+    clearLocalStorageBackup();
+    resetRecordingUI();
+    toast('Nothing recorded', 'error');
+    return;
+  }
+
+  const duration = Date.now() - (recordingStartTime || Date.now());
+  const summary = generateSummary(fullTranscript);
+
+  db.run('UPDATE voice_dumps SET status = ?, summary = ?, duration_ms = ? WHERE id = ?',
+    ['ended', JSON.stringify(summary), duration, activeDumpId]);
+  await persistDB();
+
+  clearLocalStorageBackup();
+  activeDumpId = null;
+  resetRecordingUI();
+  loadDumps();
+  toast('Session saved & summarized!', 'success');
+}
+
+function resetRecordingUI() {
+  fullTranscript = '';
+  chunkIndex = 0;
+  recordingStartTime = null;
+  document.getElementById('liveTranscript').classList.remove('active');
+  document.getElementById('liveFinal').textContent = '';
+  document.getElementById('liveInterim').textContent = '';
+  document.getElementById('endSessionBar').style.display = 'none';
+  setMicStatus('Tap to start recording');
+}
+
+// ═══════════════════════════════════════════
+//  SUMMARIZATION ENGINE (client-side)
+// ═══════════════════════════════════════════
+function generateSummary(text) {
+  if (!text || !text.trim()) return { recap: '', time: [], tasks: [], materials: [], actions: [], costs: [] };
+
+  const sentences = text.split(/[.!?]+/).map(s => s.trim()).filter(s => s);
+
+  // Time mentions
+  const timeRe = /(\d+\.?\d*)\s*(hours?|hrs?|minutes?|mins?|half\s*(?:an?\s*)?hours?)/gi;
+  const timeMentions = [];
+  let tm;
+  while ((tm = timeRe.exec(text)) !== null) {
+    let hours = parseFloat(tm[1]);
+    const unit = tm[2].toLowerCase();
+    if (unit.startsWith('min')) hours = hours / 60;
+    if (unit.includes('half')) hours = 0.5;
+    // Grab surrounding context
+    const start = Math.max(0, tm.index - 40);
+    const end = Math.min(text.length, tm.index + tm[0].length + 60);
+    const context = text.substring(start, end).replace(/\s+/g, ' ').trim();
+    timeMentions.push({ hours, raw: tm[0], context });
+  }
+
+  // Action items
+  const actionRe = /(?:need\s+to|gotta|have\s+to|should|remind\s+me\s+to|don'?t\s+forget\s+to|make\s+sure\s+to)\s+([^.!?]{5,80})/gi;
+  const actions = [];
+  let am;
+  while ((am = actionRe.exec(text)) !== null) {
+    actions.push(am[1].trim());
+  }
+
+  // Materials
+  const materialWords = ['lumber','drywall','concrete','cement','pipe','pipes','wire','wiring','tile','tiles','shingles','plywood','insulation','paint','stain','nails','screws','bolts','siding','trim','molding','flooring','carpet','grout','caulk','adhesive','studs','joists','rafters','beams','rebar','gravel','sand','brick','stone','copper','pvc','romex','conduit','ductwork','roofing','decking','composite','hardwood','subfloor','drylock','thinset','mortar'];
+  const materialRe = new RegExp('\\b(' + materialWords.join('|') + ')\\b', 'gi');
+  const materialsFound = new Set();
+  let mm;
+  while ((mm = materialRe.exec(text)) !== null) {
+    materialsFound.add(mm[1].toLowerCase());
+  }
+
+  // Costs
+  const costRe = /\$[\d,]+\.?\d*/g;
+  const costs = [];
+  let cm;
+  while ((cm = costRe.exec(text)) !== null) {
+    const start = Math.max(0, cm.index - 30);
+    const end = Math.min(text.length, cm.index + cm[0].length + 30);
+    costs.push({ amount: cm[0], context: text.substring(start, end).replace(/\s+/g, ' ').trim() });
+  }
+
+  // Tasks — construction-related keywords in sentence context
+  const taskWords = ['framing','electrical','plumbing','roofing','drywalling','painting','staining','demolition','demo','cleanup','clean up','grading','excavation','foundation','inspection','walkthrough','punch list','trim work','finish work','siding','flooring','tiling','landscaping','concrete work','pouring','installing','mounting','hanging','wiring','roughing','rough-in'];
+  const tasks = [];
+  sentences.forEach(s => {
+    const lower = s.toLowerCase();
+    taskWords.forEach(tw => {
+      if (lower.includes(tw) && !tasks.some(t => t.toLowerCase().includes(tw))) {
+        tasks.push(s.length > 100 ? s.substring(0, 100) + '...' : s);
+      }
+    });
+  });
+
+  // Generate paragraph recap
+  let recap = '';
+  const parts = [];
+  if (timeMentions.length) {
+    const totalH = timeMentions.reduce((sum, t) => sum + t.hours, 0);
+    parts.push(`Spent ${totalH} hour${totalH !== 1 ? 's' : ''} total`);
+  }
+  if (tasks.length) {
+    const taskNames = tasks.slice(0, 3).map(t => {
+      const words = t.split(/\s+/).slice(0, 6).join(' ');
+      return words.toLowerCase();
+    });
+    parts.push('working on ' + taskNames.join(', '));
+  }
+  // Get project name if available
+  const pid = document.getElementById('projectSelect').value;
+  if (pid) {
+    const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
+    if (pRows.length && pRows[0].values.length) {
+      parts.push('at ' + pRows[0].values[0][0]);
+    }
+  }
+  if (actions.length) {
+    parts.push('. Need to ' + actions.slice(0, 2).join(' and '));
+  }
+  if (materialsFound.size) {
+    parts.push('. Materials mentioned: ' + Array.from(materialsFound).slice(0, 4).join(', '));
+  }
+  if (parts.length) {
+    recap = parts.join(' ').replace(/\s+/g, ' ').trim();
+    if (!recap.endsWith('.')) recap += '.';
+    recap = recap.charAt(0).toUpperCase() + recap.slice(1);
+  } else {
+    recap = sentences.slice(0, 2).join('. ');
+    if (recap && !recap.endsWith('.')) recap += '.';
+  }
+
+  return {
+    recap,
+    time: timeMentions,
+    tasks: tasks.slice(0, 8),
+    materials: Array.from(materialsFound),
+    actions: actions.slice(0, 8),
+    costs
+  };
+}
+
+// ═══════════════════════════════════════════
+//  LOAD & RENDER DUMPS
+// ═══════════════════════════════════════════
+function loadDumps() {
+  const rows = db.exec(
+    "SELECT id, project_id, status, summary, duration_ms, created_at FROM voice_dumps WHERE dump_date = ? AND status = 'ended' ORDER BY created_at DESC",
+    [selectedDate]
+  );
+  const list = document.getElementById('dumpList');
+  const empty = document.getElementById('emptyState');
+  const toggle = document.getElementById('summaryToggle');
+
+  if (!rows.length || !rows[0].values.length) {
+    list.innerHTML = '';
+    empty.style.display = 'block';
+    toggle.style.display = 'none';
+    document.getElementById('summaryView').innerHTML = '';
+    return;
+  }
+
+  empty.style.display = 'none';
+  toggle.style.display = 'flex';
+
+  const dumps = rows[0].values.map(([id, pid, status, summary, duration, created]) => {
+    // Load full text from chunks
+    const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
+    const fullText = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
+    // Get project name
+    let projectName = '';
+    if (pid) {
+      const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
+      if (pRows.length && pRows[0].values.length) projectName = pRows[0].values[0][0];
+    }
+    let parsedSummary = {};
+    try { parsedSummary = JSON.parse(summary || '{}'); } catch (e) {}
+    return { id, pid, projectName, fullText, summary: parsedSummary, duration, created };
+  });
+
+  // Render dump cards
+  list.innerHTML = dumps.map(d => {
+    const isExpanded = expandedDumpId === d.id;
+    const preview = d.fullText.length > 120 ? d.fullText.substring(0, 120) + '...' : d.fullText;
+    const dur = d.duration ? formatDuration(d.duration) : '';
+
+    if (isExpanded) {
+      return renderExpandedDump(d);
+    }
+    return `
+      <div class="dump-card" onclick="expandDump(${d.id})">
+        <div class="meta">
+          <span class="time">${formatTime(d.created)}</span>
+          ${d.projectName ? `<span class="project-tag">${escapeHtml(d.projectName)}</span>` : ''}
+          ${dur ? `<span class="duration">${dur}</span>` : ''}
+        </div>
+        <div class="preview">${escapeHtml(preview)}</div>
+      </div>
+    `;
+  }).join('');
+
+  // Render summary view
+  renderSummaryView(dumps);
+}
+
+function renderExpandedDump(d) {
+  const s = d.summary || {};
+  let html = `<div class="dump-expanded" id="dump-${d.id}">
+    <div class="meta" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
+      <span class="time" style="font-size:0.9rem;font-weight:700;color:var(--gold)">${formatTime(d.created)}</span>
+      <div style="display:flex;gap:8px">
+        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();collapseDump()">Collapse</button>
+        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteDump(${d.id})">Delete</button>
+      </div>
+    </div>`;
+
+  // Summary
+  if (s.recap || (s.time && s.time.length) || (s.actions && s.actions.length)) {
+    html += `<div class="summary-section">
+      <h4>Summary</h4>`;
+    if (s.recap) html += `<div class="recap">${escapeHtml(s.recap)}</div>`;
+    html += '<ul class="items">';
+    if (s.time && s.time.length) {
+      s.time.forEach((t, i) => {
+        const inserted = isTimeInserted(d.id, i);
+        html += `<li class="time">${t.hours}h — ${escapeHtml(t.context)}
+          ${!inserted ? `<button class="time-insert-btn" onclick="event.stopPropagation();insertTime(${d.id},${i},${t.hours},'${escapeHtml(t.context).replace(/'/g, "\\'")}')">+ Add to Time Tracker</button>` : `<span class="time-insert-btn inserted">&#10003; Added</span>`}
+        </li>`;
+      });
+    }
+    if (s.tasks && s.tasks.length) s.tasks.forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
+    if (s.materials && s.materials.length) s.materials.forEach(m => { html += `<li class="material">${escapeHtml(m)}</li>`; });
+    if (s.actions && s.actions.length) s.actions.forEach(a => { html += `<li class="action">${escapeHtml(a)}</li>`; });
+    if (s.costs && s.costs.length) s.costs.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} — ${escapeHtml(c.context)}</li>`; });
+    html += '</ul></div>';
+  }
+
+  // Full transcript
+  html += `<div class="section-label" style="margin-top:16px">Full Transcript</div>
+    <div class="full-text">${escapeHtml(d.fullText)}</div>
+  </div>`;
+  return html;
+}
+
+function expandDump(id) {
+  expandedDumpId = id;
+  loadDumps();
+  setTimeout(() => {
+    const el = document.getElementById('dump-' + id);
+    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  }, 50);
+}
+
+function collapseDump() {
+  expandedDumpId = null;
+  loadDumps();
+}
+
+async function deleteDump(id) {
+  if (!confirm('Delete this recording? This cannot be undone.')) return;
+  db.run('DELETE FROM voice_chunks WHERE dump_id = ?', [id]);
+  db.run('DELETE FROM voice_dumps WHERE id = ?', [id]);
+  await persistDB();
+  expandedDumpId = null;
+  loadDumps();
+  toast('Recording deleted', 'success');
+}
+
+function formatDuration(ms) {
+  const mins = Math.round(ms / 60000);
+  if (mins < 1) return '<1m';
+  if (mins < 60) return mins + 'm';
+  return Math.floor(mins / 60) + 'h ' + (mins % 60) + 'm';
+}
+
+// ═══════════════════════════════════════════
+//  TIME ENTRY INSERTION
+// ═══════════════════════════════════════════
+const insertedTimes = new Set(); // track "dumpId-index" to prevent double-add
+
+function isTimeInserted(dumpId, index) {
+  return insertedTimes.has(`${dumpId}-${index}`);
+}
+
+async function insertTime(dumpId, index, hours, context) {
+  const pid = document.getElementById('projectSelect').value;
+  if (!pid) {
+    toast('Select a project first to log time', 'error');
+    return;
+  }
+
+  try {
+    db.run('INSERT INTO time_entries (project_id, hours, entry_date, notes) VALUES (?, ?, ?, ?)',
+      [pid, hours, selectedDate, 'Voice dump: ' + context]);
+    await persistDB();
+    insertedTimes.add(`${dumpId}-${index}`);
+    loadDumps();
+    loadSnapshot();
+    toast(`${hours}h added to Time Tracker!`, 'success');
+  } catch (err) {
+    toast('Failed to add time: ' + (err.message || err), 'error');
+  }
+}
+
+// ═══════════════════════════════════════════
+//  DAILY & WEEKLY SUMMARIES
+// ═══════════════════════════════════════════
+function showSummaryView(view) {
+  currentSummaryView = view;
+  document.getElementById('btnDaily').className = view === 'daily' ? 'active' : '';
+  document.getElementById('btnWeekly').className = view === 'weekly' ? 'active' : '';
+
+  const dumps = getAllDumpsForView(view);
+  renderSummaryView(dumps);
+}
+
+function getAllDumpsForView(view) {
+  let dateClause;
+  if (view === 'daily') {
+    dateClause = `dump_date = '${selectedDate}'`;
+  } else {
+    // Mon-Sun of the week containing selectedDate
+    const d = new Date(selectedDate + 'T12:00:00');
+    const day = d.getDay();
+    const monday = new Date(d);
+    monday.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const monISO = monday.toISOString().split('T')[0];
+    const sunISO = sunday.toISOString().split('T')[0];
+    dateClause = `dump_date >= '${monISO}' AND dump_date <= '${sunISO}'`;
+  }
+
+  const rows = db.exec(
+    `SELECT id, project_id, summary, duration_ms, created_at, dump_date FROM voice_dumps WHERE ${dateClause} AND status = 'ended' ORDER BY dump_date, created_at`
+  );
+
+  if (!rows.length || !rows[0].values.length) return [];
+
+  return rows[0].values.map(([id, pid, summary, duration, created, dumpDate]) => {
+    const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
+    const fullText = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
+    let projectName = '';
+    if (pid) {
+      const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
+      if (pRows.length && pRows[0].values.length) projectName = pRows[0].values[0][0];
+    }
+    let parsedSummary = {};
+    try { parsedSummary = JSON.parse(summary || '{}'); } catch (e) {}
+    return { id, pid, projectName, fullText, summary: parsedSummary, duration, created, dumpDate };
+  });
+}
+
+function renderSummaryView(dumps) {
+  const container = document.getElementById('summaryView');
+  if (!dumps.length) {
+    container.innerHTML = '';
+    return;
+  }
+
+  const isWeekly = currentSummaryView === 'weekly';
+  const label = isWeekly ? 'Weekly Summary (Mon–Sun)' : 'Daily Summary';
+
+  // Aggregate all summaries
+  const allTime = [];
+  const allTasks = [];
+  const allMaterials = new Set();
+  const allActions = [];
+  const allCosts = [];
+  let totalDuration = 0;
+
+  dumps.forEach(d => {
+    const s = d.summary || {};
+    if (s.time) allTime.push(...s.time);
+    if (s.tasks) s.tasks.forEach(t => { if (!allTasks.includes(t)) allTasks.push(t); });
+    if (s.materials) s.materials.forEach(m => allMaterials.add(m));
+    if (s.actions) s.actions.forEach(a => { if (!allActions.includes(a)) allActions.push(a); });
+    if (s.costs) allCosts.push(...s.costs);
+    totalDuration += (d.duration || 0);
+  });
+
+  const totalHours = allTime.reduce((sum, t) => sum + t.hours, 0);
+
+  // Build paragraph recap
+  let recap = '';
+  const parts = [];
+  parts.push(`${dumps.length} recording${dumps.length !== 1 ? 's' : ''}`);
+  if (totalHours) parts.push(`${totalHours} hour${totalHours !== 1 ? 's' : ''} mentioned`);
+  if (allTasks.length) parts.push(`tasks: ${allTasks.slice(0, 3).map(t => t.split(/\s+/).slice(0, 4).join(' ').toLowerCase()).join(', ')}`);
+  if (allActions.length) parts.push(`${allActions.length} action item${allActions.length !== 1 ? 's' : ''}`);
+  recap = parts.join(' — ');
+
+  let html = `<div class="summary-section">
+    <h4>${escapeHtml(label)}</h4>
+    <div class="recap">${escapeHtml(recap)}</div>
+    <ul class="items">`;
+
+  if (allTime.length) allTime.forEach(t => { html += `<li class="time">${t.hours}h — ${escapeHtml(t.context)}</li>`; });
+  if (allTasks.length) allTasks.slice(0, 6).forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
+  if (allMaterials.size) Array.from(allMaterials).forEach(m => { html += `<li class="material">${escapeHtml(m)}</li>`; });
+  if (allActions.length) allActions.forEach(a => { html += `<li class="action">${escapeHtml(a)}</li>`; });
+  if (allCosts.length) allCosts.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} — ${escapeHtml(c.context)}</li>`; });
+
+  html += '</ul></div>';
+  container.innerHTML = html;
+}
+
+// ═══════════════════════════════════════════
+//  PROJECT SNAPSHOT (cross-data)
+// ═══════════════════════════════════════════
+function loadSnapshot() {
+  const rows = db.exec('SELECT id, name FROM projects ORDER BY name');
+  const container = document.getElementById('snapshotCards');
+  if (!rows.length || !rows[0].values.length) {
+    container.innerHTML = '<div style="color:var(--text-muted);font-size:0.82rem;text-align:center;padding:12px">No projects yet</div>';
+    return;
+  }
+
+  container.innerHTML = rows[0].values.map(([id, name]) => {
+    // Receipt total
+    const rRows = db.exec('SELECT COALESCE(SUM(amount), 0) FROM receipts WHERE project_id = ?', [id]);
+    const receiptTotal = rRows.length ? rRows[0].values[0][0] : 0;
+    // Time total
+    const tRows = db.exec('SELECT COALESCE(SUM(hours), 0) FROM time_entries WHERE project_id = ?', [id]);
+    const timeTotal = tRows.length ? tRows[0].values[0][0] : 0;
+    // Dump count
+    const dRows = db.exec("SELECT COUNT(*) FROM voice_dumps WHERE project_id = ? AND status = 'ended'", [id]);
+    const dumpCount = dRows.length ? dRows[0].values[0][0] : 0;
+
+    return `<div class="snapshot-card">
+      <div class="name">${escapeHtml(name)}</div>
+      <div class="stats">
+        <div class="stat"><strong>$${receiptTotal.toFixed(0)}</strong> receipts</div>
+        <div class="stat"><strong>${timeTotal.toFixed(1)}h</strong> logged</div>
+        <div class="stat"><strong>${dumpCount}</strong> dumps</div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+// ═══════════════════════════════════════════
+//  PROJECT MANAGEMENT
+// ═══════════════════════════════════════════
+function loadProjects() {
+  const select = document.getElementById('projectSelect');
+  const current = select.value;
+  const rows = db.exec('SELECT id, name FROM projects ORDER BY name');
+  select.innerHTML = '<option value="">— No Project (General) —</option>';
+  if (rows.length && rows[0].values) {
+    rows[0].values.forEach(([id, name]) => {
+      const opt = document.createElement('option');
+      opt.value = id;
+      opt.textContent = name;
+      select.appendChild(opt);
+    });
+  }
+  if (current) select.value = current;
+}
+
+document.getElementById('projectSelect').addEventListener('change', () => {
+  const pid = document.getElementById('projectSelect').value;
+  if (pid) localStorage.setItem('ptgc_last_project', pid);
+});
+
+function showAddProject() {
+  document.getElementById('addProjectModal').style.display = 'flex';
+  document.getElementById('newProjectName').value = '';
+  document.getElementById('newProjectName').focus();
+}
+
+function closeModal() {
+  document.getElementById('addProjectModal').style.display = 'none';
+}
+
+async function addProject() {
+  const name = document.getElementById('newProjectName').value.trim();
+  if (!name) return toast('Enter a project name', 'error');
+  db.run('INSERT INTO projects (name) VALUES (?)', [name]);
+  const rows = db.exec('SELECT last_insert_rowid()');
+  const newId = rows.length ? rows[0].values[0][0] : null;
+  closeModal();
+  loadProjects();
+  if (newId) document.getElementById('projectSelect').value = String(newId);
+  await persistDB();
+  toast('Project added!', 'success');
+}
+
+document.getElementById('newProjectName').addEventListener('keypress', e => {
+  if (e.key === 'Enter') addProject();
+});
+document.getElementById('addProjectModal').addEventListener('click', e => {
+  if (e.target === document.getElementById('addProjectModal')) closeModal();
+});
+
+// ═══════════════════════════════════════════
+//  EXPORT
+// ═══════════════════════════════════════════
+function exportDB() {
+  try {
+    const data = db.export();
+    const blob = new Blob([data], { type: 'application/octet-stream' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pine_tree_data_${todayISO()}.db`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast('Database exported!', 'success');
+  } catch (err) {
+    toast('Export failed', 'error');
+  }
+}
+
+// ═══════════════════════════════════════════
+//  HELPERS
+// ═══════════════════════════════════════════
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = 'toast ' + type;
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => el.classList.add('active'));
+  });
+  setTimeout(() => el.classList.remove('active'), 2500);
+}
+
+function escapeHtml(str) {
+  if (!str) return '';
+  const d = document.createElement('div');
+  d.textContent = str;
+  return d.innerHTML;
+}
+
+// ─── Beforeunload guard ───
+window.addEventListener('beforeunload', (e) => {
+  if (activeDumpId) {
+    saveToLocalStorage();
+    e.preventDefault();
+    e.returnValue = 'You have an active recording. Are you sure you want to leave?';
+  }
+});
+
+// ═══════════════════════════════════════════
+//  AUTH GATE
+// ═══════════════════════════════════════════
+const AUTH_KEY = 'ptgc_auth';
+const TOKEN_TTL = 30 * 24 * 60 * 60 * 1000;
+const PW_HASH = '9580ebbea4016740751249f810a72147a92341b64fc4d01dc54cc66b430e0682';
+const EMAIL_WHITELIST = [
+  'd987b6d3d24441ffda68347f1ba5f93ca4a49e585e40dc5b695dab7599caf84d', // joykling@aol.com
+  'fde63ad6e83f4543d78cd70fa4ce5de23afe0981b24bfca2ad2bfcca779b0671', // ddavisredsquirrel@icloud.com
+  '5ab9ad045783de9dcd6b1d6e33976eccddaac996e8ac794edfadbfe06433f919', // austin@distinctivepatios.com
+  '4e79ff3cc5019c8b5beae79a73f9ebd99abb7fa396cb7cebf8593e6e6809ac3a', // elliott@distinctivepatios.com
+  'b7d25bd668874f9055a5ab381d54370aa7beb775338973c8c05d2a64b0b6b283', // bmhsolutions3711@gmail.com
+  '17092e7d714896654196e8fb93039b3101f7f3e8c7f33c302be420d69a58d996', // bmhs3711@gmail.com
+];
+
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function startApp() {
+  const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+  if (saved && saved.expiry > Date.now()) { init(); return; }
+  const gate = document.getElementById('authGate');
+  gate.style.display = 'flex';
+  const input = document.getElementById('authInput');
+  input.focus();
+  input.addEventListener('keypress', e => { if (e.key === 'Enter') handleAuthSubmit(); });
+}
+
+async function handleAuthSubmit() {
+  const input = document.getElementById('authInput');
+  const btn = document.getElementById('authBtn');
+  const errEl = document.getElementById('authError');
+  const val = input.value.trim();
+  if (!val) { errEl.textContent = 'Please enter your email or password.'; return; }
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  errEl.textContent = '';
+  const isEmail = val.includes('@');
+  const hash = await sha256(isEmail ? val.toLowerCase() : val);
+  const authorized = isEmail ? EMAIL_WHITELIST.includes(hash) : hash === PW_HASH;
+  if (authorized) {
+    localStorage.setItem(AUTH_KEY, JSON.stringify({ expiry: Date.now() + TOKEN_TTL }));
+    document.getElementById('authGate').style.display = 'none';
+    init();
+  } else {
+    errEl.textContent = isEmail ? 'Email not recognized. Contact your project manager.' : 'Incorrect password. Contact your project manager.';
+    btn.disabled = false;
+    btn.textContent = 'Access App';
+    input.value = '';
+    input.focus();
+  }
+}
+
+startApp();
+</script>
+</body>
+</html>
