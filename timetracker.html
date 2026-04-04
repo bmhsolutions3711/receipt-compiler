@@ -473,6 +473,12 @@ async function init() {
     buildHourButtons();
 
     loadProjects();
+    // Restore last selected project (shared with receipt compiler)
+    const lastPid = localStorage.getItem('ptgc_last_project');
+    if (lastPid) {
+      document.getElementById('projectSelect').value = lastPid;
+      onProjectChange();
+    }
     toast('Ready!', 'success');
   } catch (err) {
     console.error('Init failed:', err);
@@ -555,6 +561,7 @@ function onProjectChange() {
   const hoursSection = document.getElementById('hoursSection');
   const notesBar = document.getElementById('notesBar');
   if (pid) {
+    localStorage.setItem('ptgc_last_project', pid);
     hoursSection.style.display = 'block';
     notesBar.style.display = 'block';
     loadEntries(pid);
@@ -693,7 +700,9 @@ function toast(msg, type = 'success') {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'toast ' + type;
-  requestAnimationFrame(() => el.classList.add('active'));
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => el.classList.add('active'));
+  });
   setTimeout(() => el.classList.remove('active'), 2500);
 }
 

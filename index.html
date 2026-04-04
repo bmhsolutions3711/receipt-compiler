@@ -800,6 +800,12 @@ async function init() {
     )`);
 
     loadProjects();
+    // Restore last selected project
+    const lastPid = localStorage.getItem('ptgc_last_project');
+    if (lastPid) {
+      document.getElementById('projectSelect').value = lastPid;
+      onProjectChange();
+    }
     toast('Ready to go!', 'success');
   } catch (err) {
     console.error('Init failed:', err);
@@ -880,6 +886,7 @@ function onProjectChange() {
   const pid = document.getElementById('projectSelect').value;
   const btn = document.getElementById('captureBtn');
   if (pid) {
+    localStorage.setItem('ptgc_last_project', pid);
     btn.disabled = false;
     btn.querySelector('.hint').textContent = 'Tap to open camera';
     loadReceipts(pid);
@@ -1322,7 +1329,10 @@ function toast(msg, type = 'success') {
   const el = document.getElementById('toast');
   el.textContent = msg;
   el.className = 'toast ' + type;
-  requestAnimationFrame(() => el.classList.add('active'));
+  // Double rAF ensures the browser has painted the initial state before adding transition
+  requestAnimationFrame(() => {
+    requestAnimationFrame(() => el.classList.add('active'));
+  });
   setTimeout(() => el.classList.remove('active'), 2500);
 }
 
