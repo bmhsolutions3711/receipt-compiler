@@ -1080,45 +1080,117 @@ function parseReceiptText(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
   let vendor = '', amount = '', date = '', description = '';
 
-  // Vendor: usually the first meaningful line (store name)
+  // ─── VENDOR ───
+  // Store name is usually in the first 5 lines, often ALL CAPS or large text
+  // Skip lines that are just numbers, addresses, phone numbers, URLs
+  const vendorSkip = /^[\d\s\-\(\)\.]+$|^\d{3}[\-\.\s]|^www\.|\.com|\.net|^\d+\s+(N|S|E|W|NORTH|SOUTH|EAST|WEST)\b/i;
+  for (let i = 0; i < Math.min(lines.length, 8); i++) {
+    const line = lines[i];
+    if (line.length < 3) continue;
+    if (vendorSkip.test(line)) continue;
+    if (/\$/.test(line)) continue;
+    // Skip lines that are mostly digits (ticket #, store #, etc.)
+    if ((line.replace(/\D/g, '').length / line.length) > 0.6) continue;
+    vendor = line;
+    break;
+  }
+
+  // ─── AMOUNT ───
+  // Find the line with "Total" (not "Subtotal") and grab the dollar amount on that line
+  // This is the most reliable approach — total is always labeled
   for (const line of lines) {
-    if (line.length > 2 && !/^\d+$/.test(line) && !/\$/.test(line) && !/^\d{1,2}[\/\-]/.test(line)) {
-      vendor = line;
-      break;
+    // Match "Total" but NOT "Subtotal" or "Grand Total" (we want the final total)
+    if (/\btotal\b/i.test(line) && !/subtotal/i.test(line)) {
+      const amtMatch = line.match(/(\d{1,6}[,.]?\d{2})\s*$/);
+      if (amtMatch) {
+        amount = parseFloat(amtMatch[1].replace(',', '')).toFixed(2);
+        break;
+      }
+    }
+  }
+  // Fallback: look for "Grand Total", "Amount Due", "Balance"
+  if (!amount) {
+    for (const line of lines) {
+      if (/grand\s*total|amount\s*due|balance\s*due/i.test(line)) {
+        const amtMatch = line.match(/(\d{1,6}[,.]?\d{2})\s*$/);
+        if (amtMatch) {
+          amount = parseFloat(amtMatch[1].replace(',', '')).toFixed(2);
+          break;
+        }
+      }
+    }
+  }
+  // Last fallback: find the line with just "SALE" and a number (credit card receipts)
+  if (!amount) {
+    for (const line of lines) {
+      if (/\bsale\b/i.test(line)) {
+        const amtMatch = line.match(/(\d{1,6}\.\d{2})/);
+        if (amtMatch) {
+          amount = parseFloat(amtMatch[1]).toFixed(2);
+          break;
+        }
+      }
     }
   }
 
-  // Amount: find the largest dollar amount (likely the total)
-  const amountRegex = /\$?\s?(\d{1,6}[,.]?\d{0,2})/g;
-  let maxAmount = 0;
-  let match;
-  const fullText = text.replace(/\n/g, ' ');
-  // Look for total-related keywords first
-  const totalMatch = fullText.match(/(?:total|amount\s*due|balance|grand\s*total)[:\s]*\$?\s?(\d{1,6}[,.]?\d{2})/i);
-  if (totalMatch) {
-    maxAmount = parseFloat(totalMatch[1].replace(',', ''));
-  } else {
-    while ((match = amountRegex.exec(fullText)) !== null) {
-      const val = parseFloat(match[1].replace(',', ''));
-      if (val > maxAmount && val < 999999) maxAmount = val;
-    }
-  }
-  if (maxAmount > 0) amount = maxAmount.toFixed(2);
+  // ─── DATE ───
+  // Look for "Date:" label first, then scan for date patterns
+  // Prioritize lines with "date" keyword
+  const fullText = lines.join(' ');
+  let dateFound = false;
 
-  // Date: find anything that looks like a date
-  const dateMatch = fullText.match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
-  if (dateMatch) {
-    let [, m, d, y] = dateMatch;
+  // Pattern 1: "Date: M/DD/YY" or "Date: MM/DD/YYYY"
+  const dateLabelMatch = fullText.match(/\bdate[:\s]+(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/i);
+  if (dateLabelMatch) {
+    let [, m, d, y] = dateLabelMatch;
     if (y.length === 2) y = '20' + y;
-    if (parseInt(m) > 12) [m, d] = [d, m]; // swap if month > 12
+    if (parseInt(m) > 12) [m, d] = [d, m];
     date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    dateFound = true;
   }
 
-  // Description: grab a few lines that aren't the vendor or total
-  const descLines = lines.filter(l =>
-    l !== vendor && l.length > 3 && !/total/i.test(l) && !/\$/.test(l)
-  ).slice(0, 2);
-  description = descLines.join(', ');
+  // Pattern 2: Any M/DD/YY pattern in first 10 lines (receipt header area)
+  if (!dateFound) {
+    for (let i = 0; i < Math.min(lines.length, 10); i++) {
+      const match = lines[i].match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
+      if (match) {
+        let [, m, d, y] = match;
+        if (y.length === 2) y = '20' + y;
+        if (parseInt(m) > 12) [m, d] = [d, m];
+        const yr = parseInt(y);
+        // Sanity check: year should be 2020-2030
+        if (yr >= 2020 && yr <= 2030) {
+          date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+          dateFound = true;
+          break;
+        }
+      }
+    }
+  }
+
+  // ─── DESCRIPTION ───
+  // Grab item lines: lines between header and total that look like products
+  // Item lines typically have a price at the end (digits.digits) or are product names
+  const itemLines = [];
+  let inItems = false;
+  for (const line of lines) {
+    // Start after we pass the vendor/header area (look for "Item" header or first price line)
+    if (/\bitem\b|\bqty\b|\bdescription\b/i.test(line)) { inItems = true; continue; }
+    // Stop at subtotal/total
+    if (/\bsubtotal\b|\btotal\b|\btax\b/i.test(line)) break;
+    // If we see a line with a dollar amount at the end, we're in the items section
+    if (/\d+\.\d{2}\s*$/.test(line)) inItems = true;
+    if (inItems) {
+      // Skip pure number lines (SKUs, barcodes)
+      if (/^\d+$/.test(line.replace(/\s/g, ''))) continue;
+      // Skip very short lines
+      if (line.length < 4) continue;
+      // Grab product name (strip trailing price)
+      const cleaned = line.replace(/\d+\s+\d+\.\d{2}\s+\d+\.\d{2}\s*$/, '').replace(/\d+\.\d{2}\s*$/, '').trim();
+      if (cleaned.length > 2) itemLines.push(cleaned);
+    }
+  }
+  description = itemLines.slice(0, 4).join(', ');
 
   return { vendor, amount, date, description };
 }
