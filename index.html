@@ -631,7 +631,7 @@ body {
     <img class="preview-img" id="previewImg" alt="Receipt preview">
     <div class="form-group" style="position:relative">
       <label>Vendor</label>
-      <input type="text" id="fieldVendor" placeholder="Store or vendor name" autocomplete="off">
+      <input type="text" id="fieldVendor" placeholder="Store or vendor name" autocomplete="off" onfocus="this.select()">
       <div id="vendorSuggestions" style="
         display:none; position:absolute; left:0; right:0; top:100%; z-index:100;
         background:var(--bg-card); border:1px solid var(--green); border-top:none;
@@ -641,7 +641,7 @@ body {
     </div>
     <div class="form-group">
       <label>Amount ($)</label>
-      <input type="number" id="fieldAmount" step="0.01" placeholder="0.00">
+      <input type="number" id="fieldAmount" step="0.01" placeholder="0.00" onfocus="this.select()">
     </div>
     <div class="form-group">
       <label>Date</label>
@@ -649,7 +649,7 @@ body {
     </div>
     <div class="form-group">
       <label>Description</label>
-      <textarea id="fieldDesc" placeholder="What was purchased?"></textarea>
+      <textarea id="fieldDesc" placeholder="What was purchased?" onfocus="this.select()"></textarea>
     </div>
     <div class="form-actions">
       <button class="btn btn-outline" onclick="cancelReceipt()">Cancel</button>
@@ -730,11 +730,11 @@ body {
     <img class="edit-img" id="editImg" alt="Receipt">
     <div class="form-group">
       <label>Vendor</label>
-      <input type="text" id="editVendor">
+      <input type="text" id="editVendor" onfocus="this.select()">
     </div>
     <div class="form-group">
       <label>Amount ($)</label>
-      <input type="number" id="editAmount" step="0.01">
+      <input type="number" id="editAmount" step="0.01" onfocus="this.select()">
     </div>
     <div class="form-group">
       <label>Date</label>
@@ -742,7 +742,7 @@ body {
     </div>
     <div class="form-group">
       <label>Description</label>
-      <textarea id="editDesc"></textarea>
+      <textarea id="editDesc" onfocus="this.select()"></textarea>
     </div>
     <div class="form-actions">
       <button class="btn btn-outline" onclick="closeEdit()">Cancel</button>
