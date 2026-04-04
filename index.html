@@ -775,41 +775,26 @@ async function init() {
       db = new SQL.Database(new Uint8Array(saved));
     } else {
       db = new SQL.Database();
-      db.run(`
-        CREATE TABLE IF NOT EXISTS projects (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          name TEXT NOT NULL,
-          created_at TEXT DEFAULT (datetime('now'))
-        )
-      `);
-      db.run(`
-        CREATE TABLE IF NOT EXISTS receipts (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          project_id INTEGER NOT NULL,
-          vendor TEXT DEFAULT '',
-          amount REAL DEFAULT 0,
-          receipt_date TEXT DEFAULT '',
-          description TEXT DEFAULT '',
-          thumbnail TEXT DEFAULT '',
-          photo_key TEXT DEFAULT '',
-          created_at TEXT DEFAULT (datetime('now')),
-          FOREIGN KEY (project_id) REFERENCES projects(id)
-        )
-      `);
-      db.run(`
-        CREATE TABLE IF NOT EXISTS time_entries (
-          id INTEGER PRIMARY KEY AUTOINCREMENT,
-          project_id INTEGER NOT NULL,
-          hours REAL NOT NULL,
-          entry_date TEXT DEFAULT '',
-          notes TEXT DEFAULT '',
-          created_at TEXT DEFAULT (datetime('now')),
-          FOREIGN KEY (project_id) REFERENCES projects(id)
-        )
-      `);
     }
 
-    // Migrate: add time_entries table if DB existed before this feature
+    // Always run migrations — IF NOT EXISTS makes this safe on existing DBs
+    db.run(`CREATE TABLE IF NOT EXISTS projects (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      name TEXT NOT NULL,
+      created_at TEXT DEFAULT (datetime('now'))
+    )`);
+    db.run(`CREATE TABLE IF NOT EXISTS receipts (
+      id INTEGER PRIMARY KEY AUTOINCREMENT,
+      project_id INTEGER NOT NULL,
+      vendor TEXT DEFAULT '',
+      amount REAL DEFAULT 0,
+      receipt_date TEXT DEFAULT '',
+      description TEXT DEFAULT '',
+      thumbnail TEXT DEFAULT '',
+      photo_key TEXT DEFAULT '',
+      created_at TEXT DEFAULT (datetime('now')),
+      FOREIGN KEY (project_id) REFERENCES projects(id)
+    )`);
     db.run(`CREATE TABLE IF NOT EXISTS time_entries (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       project_id INTEGER NOT NULL,
@@ -1397,28 +1382,33 @@ async function saveReceipt() {
   const pid = document.getElementById('projectSelect').value;
   if (!pid) return toast('Select a project', 'error');
 
-  const vendor = document.getElementById('fieldVendor').value.trim();
-  const amount = parseFloat(document.getElementById('fieldAmount').value) || 0;
-  const date = document.getElementById('fieldDate').value || todayISO();
-  const desc = document.getElementById('fieldDesc').value.trim();
+  try {
+    const vendor = document.getElementById('fieldVendor').value.trim();
+    const amount = parseFloat(document.getElementById('fieldAmount').value) || 0;
+    const date = document.getElementById('fieldDate').value || todayISO();
+    const desc = document.getElementById('fieldDesc').value.trim();
 
-  // Save photo blob to IDB
-  const photoKey = 'photo_' + Date.now();
-  if (currentPhotoBlob) {
-    const arrayBuf = await currentPhotoBlob.arrayBuffer();
-    await idbSet(photoKey, arrayBuf, 'blobs');
+    // Save photo blob to IDB
+    const photoKey = 'photo_' + Date.now();
+    if (currentPhotoBlob) {
+      const arrayBuf = await currentPhotoBlob.arrayBuffer();
+      await idbSet(photoKey, arrayBuf, 'blobs');
+    }
+
+    db.run(`INSERT INTO receipts (project_id, vendor, amount, receipt_date, description, thumbnail, photo_key)
+            VALUES (?, ?, ?, ?, ?, ?, ?)`,
+      [pid, vendor, amount, date, desc, currentThumbnail || '', photoKey]);
+    await persistDB();
+
+    document.getElementById('receiptForm').classList.remove('active');
+    currentPhotoBlob = null;
+    currentThumbnail = null;
+    loadReceipts(pid);
+    toast('Receipt saved!', 'success');
+  } catch (err) {
+    console.error('Save failed:', err);
+    toast('Save failed: ' + (err.message || err), 'error');
   }
-
-  db.run(`INSERT INTO receipts (project_id, vendor, amount, receipt_date, description, thumbnail, photo_key)
-          VALUES (?, ?, ?, ?, ?, ?, ?)`,
-    [pid, vendor, amount, date, desc, currentThumbnail || '', photoKey]);
-  await persistDB();
-
-  document.getElementById('receiptForm').classList.remove('active');
-  currentPhotoBlob = null;
-  currentThumbnail = null;
-  loadReceipts(pid);
-  toast('Receipt saved!', 'success');
 }
 
 function loadReceipts(projectId) {
