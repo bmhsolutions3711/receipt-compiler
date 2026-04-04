@@ -348,6 +348,7 @@ body {
       <a href="index.html">&#128247; Receipts</a>
       <a href="timetracker.html">&#9201; Time Tracker</a>
       <a href="time-summary.html">&#128196; Time Summary</a>
+      <a href="dump-summary.html">&#127919; Action Plan</a>
     </div>
   </div>
 
@@ -401,12 +402,9 @@ body {
 
   <!-- Summarize Buttons -->
   <div class="summary-buttons" id="summaryButtons" style="display:none">
-    <button class="btn btn-gold" onclick="showSummaryView('daily')">Summarize Day</button>
-    <button class="btn btn-outline" onclick="showSummaryView('weekly')">Summarize Week</button>
+    <a href="#" class="btn btn-gold" onclick="goSummary('daily');return false">&#127919; Summarize Day</a>
+    <a href="#" class="btn btn-outline" onclick="goSummary('weekly');return false">&#128197; Summarize Week</a>
   </div>
-
-  <!-- Summary View Container -->
-  <div id="summaryView"></div>
 
   <!-- Empty State -->
   <div class="empty-state" id="emptyState" style="display:none">
@@ -433,7 +431,7 @@ body {
 <div class="bottom-nav">
   <a href="index.html" class="btn btn-outline btn-sm">&#128247; Receipts</a>
   <a href="timetracker.html" class="btn btn-outline btn-sm">&#9201; Time</a>
-  <button class="btn btn-outline btn-sm" onclick="exportDB()">&#128230; Export</button>
+  <button class="btn btn-outline btn-sm" onclick="showBackupModal()">&#128230; Backup</button>
 </div>
 
 <!-- Add Project Modal -->
@@ -450,6 +448,24 @@ body {
     </div>
   </div>
 </div>
+
+<!-- Backup Modal -->
+<div style="display:none;position:fixed;inset:0;background:rgba(15,25,35,0.92);z-index:200;align-items:center;justify-content:center;padding:20px" id="backupModal">
+  <div style="background:var(--bg-card);border-radius:var(--radius);padding:24px;width:100%;max-width:400px">
+    <h3 style="color:var(--gold);margin-bottom:16px">&#128230; Backup &amp; Restore</h3>
+    <p style="font-size:0.82rem;color:var(--text-muted);margin-bottom:20px">Your data is stored locally on this device. Export regularly to protect against data loss from app updates or reinstalls.</p>
+    <div style="display:flex;flex-direction:column;gap:10px">
+      <button class="btn btn-gold btn-block" onclick="exportDB()">&#128190; Export Database (.db)</button>
+      <button class="btn btn-green btn-block" onclick="exportJSON()">&#128196; Export Log (JSON)</button>
+      <button class="btn btn-outline btn-block" onclick="document.getElementById('importFile').click()">&#128194; Restore from Backup</button>
+    </div>
+    <p style="font-size:0.72rem;color:var(--text-muted);margin-top:14px;text-align:center">JSON log is human-readable. DB backup restores everything.</p>
+    <div style="text-align:center;margin-top:16px">
+      <button class="btn btn-outline btn-sm" onclick="closeBackupModal()">Close</button>
+    </div>
+  </div>
+</div>
+<input type="file" id="importFile" accept=".db,.json" style="display:none" onchange="importBackup(this)">
 
 <!-- Toast -->
 <div class="toast" id="toast"></div>
@@ -1086,7 +1102,6 @@ function loadDumps() {
     logLabel.style.display = 'none';
     empty.style.display = 'block';
     buttons.style.display = 'none';
-    document.getElementById('summaryView').innerHTML = '';
     return;
   }
 
@@ -1123,7 +1138,6 @@ async function deleteDump(id) {
   db.run('DELETE FROM voice_chunks WHERE dump_id = ?', [id]);
   db.run('DELETE FROM voice_dumps WHERE id = ?', [id]);
   await persistDB();
-  expandedDumpId = null;
   loadDumps();
   toast('Recording deleted', 'success');
 }
@@ -1165,120 +1179,10 @@ async function insertTime(dumpId, index, hours, context) {
 }
 
 // ═══════════════════════════════════════════
-//  DAILY & WEEKLY SUMMARIES
+//  SUMMARY NAVIGATION (goes to dump-summary.html)
 // ═══════════════════════════════════════════
-function showSummaryView(view) {
-  // Gather all raw text from dumps for this period
-  let dateClause;
-  let label;
-  if (view === 'daily') {
-    const d = new Date(selectedDate + 'T12:00:00');
-    label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
-  } else {
-    const d = new Date(selectedDate + 'T12:00:00');
-    const day = d.getDay();
-    const monday = new Date(d);
-    monday.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
-    const sunday = new Date(monday);
-    sunday.setDate(monday.getDate() + 6);
-    const monISO = monday.toISOString().split('T')[0];
-    const sunISO = sunday.toISOString().split('T')[0];
-    dateClause = `dump_date >= '${monISO}' AND dump_date <= '${sunISO}'`;
-    label = `Week of ${monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} \u2013 ${sunday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
-  }
-  if (!dateClause) dateClause = `dump_date = '${selectedDate}'`;
-
-  const rows = db.exec(
-    `SELECT id, project_id, duration_ms FROM voice_dumps WHERE ${dateClause} AND status = 'ended' ORDER BY dump_date, created_at`
-  );
-
-  const container = document.getElementById('summaryView');
-  if (!rows.length || !rows[0].values.length) {
-    container.innerHTML = '<div class="summary-section"><div class="recap">No recordings to summarize for this period.</div></div>';
-    return;
-  }
-
-  // Combine ALL raw text, grouped by project
-  let allText = '';
-  let totalDuration = 0;
-  const dumpCount = rows[0].values.length;
-  const projectTexts = {};
-
-  rows[0].values.forEach(([id, pid, duration]) => {
-    const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
-    const text = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
-    if (text) {
-      allText += (allText ? ' ' : '') + text;
-      let pName = 'General';
-      if (pid) {
-        const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
-        if (pRows.length && pRows[0].values.length) pName = pRows[0].values[0][0];
-      }
-      projectTexts[pName] = (projectTexts[pName] || '') + ' ' + text;
-    }
-    totalDuration += (duration || 0);
-  });
-
-  if (!allText.trim()) {
-    container.innerHTML = '';
-    return;
-  }
-
-  // Generate fresh summary from combined raw text
-  const summary = generateSummary(allText);
-
-  let html = `<div class="summary-section">
-    <h4>${escapeHtml(label)}</h4>`;
-
-  // 1. Paragraph summary
-  if (summary.recap) {
-    html += `<div class="recap">${escapeHtml(summary.recap)}</div>`;
-  }
-
-  // 2. Tasks breakdown by project
-  const projectNames = Object.keys(projectTexts);
-  html += '<div class="summary-group"><strong>Tasks by Project</strong>';
-  projectNames.forEach(pName => {
-    const pSummary = generateSummary(projectTexts[pName]);
-    html += `<div style="margin:8px 0;padding:10px 14px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--gold)">
-      <div style="font-weight:700;color:var(--gold);font-size:0.85rem;margin-bottom:6px">${escapeHtml(pName)}</div>`;
-    if (pSummary.time.length) {
-      html += '<ul class="items">';
-      pSummary.time.forEach(t => { html += `<li class="time">${t.hours}h \u2014 ${escapeHtml(t.context)}</li>`; });
-      html += '</ul>';
-    }
-    if (pSummary.tasks.length) {
-      html += '<ul class="items">';
-      pSummary.tasks.forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
-      html += '</ul>';
-    }
-    if (pSummary.materials.length) {
-      html += `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">Materials: ${pSummary.materials.join(', ')}</div>`;
-    }
-    if (pSummary.costs.length) {
-      html += '<ul class="items">';
-      pSummary.costs.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} \u2014 ${escapeHtml(c.context)}</li>`; });
-      html += '</ul>';
-    }
-    if (!pSummary.time.length && !pSummary.tasks.length) {
-      html += `<div style="font-size:0.82rem;color:var(--text)">${escapeHtml(pSummary.recap || 'No structured details extracted.')}</div>`;
-    }
-    html += '</div>';
-  });
-  html += '</div>';
-
-  // 3. Action items at bottom
-  if (summary.actions.length) {
-    html += '<div class="summary-group" style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)"><strong>Action Items</strong><ul class="items">';
-    summary.actions.forEach(a => { html += `<li class="action">${escapeHtml(a)}</li>`; });
-    html += '</ul></div>';
-  }
-
-  html += '</div>';
-  container.innerHTML = html;
-
-  // Scroll to summary
-  container.scrollIntoView({ behavior: 'smooth', block: 'start' });
+function goSummary(view) {
+  window.location.href = `dump-summary.html?view=${view}&date=${selectedDate}`;
 }
 
 // ═══════════════════════════════════════════
@@ -1369,8 +1273,18 @@ document.getElementById('addProjectModal').addEventListener('click', e => {
 });
 
 // ═══════════════════════════════════════════
-//  EXPORT
+//  BACKUP & RESTORE
 // ═══════════════════════════════════════════
+function showBackupModal() {
+  document.getElementById('backupModal').style.display = 'flex';
+}
+function closeBackupModal() {
+  document.getElementById('backupModal').style.display = 'none';
+}
+document.getElementById('backupModal')?.addEventListener('click', e => {
+  if (e.target === document.getElementById('backupModal')) closeBackupModal();
+});
+
 function exportDB() {
   try {
     const data = db.export();
@@ -1378,12 +1292,155 @@ function exportDB() {
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `pine_tree_data_${todayISO()}.db`;
+    a.download = `pine_tree_backup_${todayISO()}.db`;
     a.click();
     URL.revokeObjectURL(url);
     toast('Database exported!', 'success');
   } catch (err) {
     toast('Export failed', 'error');
+  }
+}
+
+function exportJSON() {
+  try {
+    const out = { exported: new Date().toISOString(), app: 'Pine Tree G.C.', version: 'v2.2' };
+
+    // Projects
+    const pRows = db.exec('SELECT id, name, created_at FROM projects ORDER BY name');
+    const projects = {};
+    if (pRows.length) pRows[0].values.forEach(([id, name, created]) => { projects[id] = { name, created_at: created }; });
+    out.projects = projects;
+
+    // Voice dumps + chunks (the core data)
+    const dRows = db.exec("SELECT id, project_id, dump_date, status, duration_ms, created_at FROM voice_dumps ORDER BY dump_date, created_at");
+    const dumps = [];
+    if (dRows.length) {
+      dRows[0].values.forEach(([id, pid, date, status, duration, created]) => {
+        const chunks = db.exec('SELECT text, chunk_index, created_at FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
+        const chunkList = chunks.length ? chunks[0].values.map(([text, idx, cat]) => ({ text, index: idx, created_at: cat })) : [];
+        const fullText = chunkList.map(c => c.text).join(' ');
+        dumps.push({
+          id, project: pid ? (projects[pid]?.name || 'Unknown') : 'General',
+          date, status, duration_ms: duration, created_at: created,
+          full_text: fullText, chunks: chunkList
+        });
+      });
+    }
+    out.voice_dumps = dumps;
+
+    // Time entries
+    const tRows = db.exec('SELECT id, project_id, hours, entry_date, notes, created_at FROM time_entries ORDER BY entry_date');
+    out.time_entries = tRows.length ? tRows[0].values.map(([id, pid, hours, date, notes, created]) => ({
+      id, project: pid ? (projects[pid]?.name || 'Unknown') : 'None',
+      hours, date, notes, created_at: created
+    })) : [];
+
+    // Receipts
+    const rRows = db.exec('SELECT id, project_id, vendor, amount, receipt_date, description, created_at FROM receipts ORDER BY receipt_date');
+    out.receipts = rRows.length ? rRows[0].values.map(([id, pid, vendor, amount, date, desc, created]) => ({
+      id, project: pid ? (projects[pid]?.name || 'Unknown') : 'None',
+      vendor, amount, date, description: desc, created_at: created
+    })) : [];
+
+    const json = JSON.stringify(out, null, 2);
+    const blob = new Blob([json], { type: 'application/json' });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `pine_tree_log_${todayISO()}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+    toast(`Exported ${dumps.length} recordings as JSON`, 'success');
+  } catch (err) {
+    toast('JSON export failed: ' + (err.message || err), 'error');
+  }
+}
+
+async function importBackup(input) {
+  const file = input.files[0];
+  if (!file) return;
+  input.value = '';
+
+  const isDB = file.name.endsWith('.db');
+  const isJSON = file.name.endsWith('.json');
+
+  if (!isDB && !isJSON) {
+    toast('Unsupported file type. Use .db or .json', 'error');
+    return;
+  }
+
+  if (!confirm(`Restore from "${file.name}"?\n\n${isDB ? 'This will REPLACE all current data with the backup.' : 'This will MERGE imported records with existing data.'}\n\nMake sure you have a current backup first!`)) return;
+
+  try {
+    if (isDB) {
+      // Full database restore
+      const buf = await file.arrayBuffer();
+      const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+      const restored = new SQL.Database(new Uint8Array(buf));
+      // Verify it has our tables
+      const tables = restored.exec("SELECT name FROM sqlite_master WHERE type='table'");
+      const tableNames = tables.length ? tables[0].values.map(r => r[0]) : [];
+      if (!tableNames.includes('voice_dumps') && !tableNames.includes('projects')) {
+        toast('Invalid backup — not a Pine Tree database', 'error');
+        restored.close();
+        return;
+      }
+      db.close();
+      db = restored;
+      await persistDB();
+      loadProjects();
+      loadDumps();
+      loadSnapshot();
+      closeBackupModal();
+      toast('Database restored! All data recovered.', 'success');
+    } else {
+      // JSON merge — import voice dumps that don't already exist
+      const text = await file.text();
+      const data = JSON.parse(text);
+      if (!data.voice_dumps) { toast('Invalid JSON — no voice dumps found', 'error'); return; }
+
+      let imported = 0;
+      // Import projects first
+      if (data.projects) {
+        Object.values(data.projects).forEach(p => {
+          const exists = db.exec('SELECT id FROM projects WHERE name = ?', [p.name]);
+          if (!exists.length || !exists[0].values.length) {
+            db.run('INSERT INTO projects (name, created_at) VALUES (?, ?)', [p.name, p.created_at || new Date().toISOString()]);
+          }
+        });
+      }
+      // Import voice dumps by matching on date + created_at to avoid duplicates
+      data.voice_dumps.forEach(d => {
+        const exists = db.exec("SELECT id FROM voice_dumps WHERE dump_date = ? AND created_at = ?", [d.date, d.created_at]);
+        if (exists.length && exists[0].values.length) return; // skip duplicate
+        // Find project id
+        let pid = null;
+        if (d.project && d.project !== 'General') {
+          const pRow = db.exec('SELECT id FROM projects WHERE name = ?', [d.project]);
+          if (pRow.length && pRow[0].values.length) pid = pRow[0].values[0][0];
+        }
+        db.run('INSERT INTO voice_dumps (project_id, dump_date, status, duration_ms, created_at) VALUES (?, ?, ?, ?, ?)',
+          [pid, d.date, d.status || 'ended', d.duration_ms || 0, d.created_at]);
+        const newId = db.exec('SELECT last_insert_rowid()')[0].values[0][0];
+        if (d.chunks && d.chunks.length) {
+          d.chunks.forEach(c => {
+            db.run('INSERT INTO voice_chunks (dump_id, text, chunk_index, created_at) VALUES (?, ?, ?, ?)',
+              [newId, c.text, c.index || 0, c.created_at || new Date().toISOString()]);
+          });
+        } else if (d.full_text) {
+          db.run('INSERT INTO voice_chunks (dump_id, text, chunk_index) VALUES (?, ?, ?)', [newId, d.full_text, 0]);
+        }
+        imported++;
+      });
+      await persistDB();
+      loadProjects();
+      loadDumps();
+      loadSnapshot();
+      closeBackupModal();
+      toast(`Imported ${imported} recordings from JSON`, 'success');
+    }
+  } catch (err) {
+    toast('Import failed: ' + (err.message || err), 'error');
   }
 }
 

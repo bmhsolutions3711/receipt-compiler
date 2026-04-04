@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Action Plan — Pine Tree G.C.</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/sql-wasm.js"></script>
+<style>
+:root {
+  --green-dark: #1b4332;
+  --green: #2d6a4f;
+  --green-light: #40916c;
+  --green-pale: #b7e4c7;
+  --gold: #d4a843;
+  --gold-light: #f0d68a;
+  --bg: #0f1923;
+  --bg-card: #1a2634;
+  --text: #e8edf2;
+  --text-muted: #8899aa;
+  --danger: #e74c3c;
+  --success: #2ecc71;
+  --radius: 14px;
+  --radius-sm: 8px;
+}
+* { margin: 0; padding: 0; box-sizing: border-box; }
+body {
+  font-family: 'Inter', -apple-system, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  -webkit-font-smoothing: antialiased;
+}
+.container { max-width: 700px; margin: 0 auto; padding: 24px 20px 60px; }
+.back-link { color: var(--green-light); text-decoration: none; font-size: 0.85rem; font-weight: 600; display: inline-block; margin-bottom: 20px; }
+.back-link:hover { color: var(--gold); }
+
+/* Header */
+.summary-header { text-align: center; margin-bottom: 28px; padding-bottom: 20px; border-bottom: 2px solid var(--green); }
+.summary-header h1 { font-size: 1.5rem; font-weight: 800; color: var(--green-pale); }
+.summary-header .subtitle { font-size: 1rem; color: var(--gold); font-weight: 700; margin-top: 6px; }
+.summary-header .date-range { font-size: 0.8rem; color: var(--text-muted); margin-top: 8px; }
+
+/* Stats Row */
+.stats-row { display: flex; gap: 12px; margin-bottom: 28px; }
+.stat-card { flex: 1; background: var(--bg-card); border-radius: var(--radius-sm); padding: 16px; text-align: center; }
+.stat-card .stat-value { font-size: 1.5rem; font-weight: 800; color: var(--gold-light); }
+.stat-card .stat-label { font-size: 0.7rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 1px; margin-top: 4px; }
+
+/* Overview paragraph */
+.overview { background: var(--bg-card); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; border-left: 4px solid var(--gold); }
+.overview p { font-size: 0.92rem; line-height: 1.7; color: var(--text); }
+
+/* Section */
+.section { margin-bottom: 24px; }
+.section-title { font-size: 0.78rem; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px; color: var(--text-muted); margin-bottom: 12px; }
+
+/* Project card */
+.project-card { background: var(--bg-card); border-radius: var(--radius); padding: 18px; margin-bottom: 12px; border-left: 4px solid var(--green); }
+.project-card .project-name { font-size: 0.95rem; font-weight: 700; color: var(--gold); margin-bottom: 10px; }
+.project-card .item-list { list-style: none; }
+.project-card .item-list li { font-size: 0.85rem; color: var(--text); padding: 5px 0; padding-left: 16px; position: relative; line-height: 1.5; }
+.project-card .item-list li::before { content: ''; position: absolute; left: 0; top: 12px; width: 6px; height: 6px; border-radius: 50%; }
+.project-card .item-list li.time::before { background: var(--green-light); }
+.project-card .item-list li.task::before { background: var(--gold); }
+.project-card .item-list li.material::before { background: var(--text-muted); }
+.project-card .item-list li.cost::before { background: var(--success); }
+.project-card .materials-line { font-size: 0.8rem; color: var(--text-muted); margin-top: 8px; font-style: italic; }
+
+/* Plan of Attack */
+.attack-plan { background: var(--bg-card); border-radius: var(--radius); padding: 20px; margin-bottom: 24px; border-left: 4px solid var(--danger); }
+.attack-plan .plan-title { font-size: 0.9rem; font-weight: 800; color: var(--green-pale); margin-bottom: 14px; }
+.attack-item { display: flex; gap: 12px; padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04); align-items: flex-start; }
+.attack-item:last-child { border-bottom: none; }
+.attack-number { min-width: 28px; height: 28px; background: var(--gold); color: var(--bg); border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 0.8rem; font-weight: 800; }
+.attack-text { font-size: 0.88rem; color: var(--text); line-height: 1.5; }
+.attack-source { font-size: 0.72rem; color: var(--text-muted); margin-top: 2px; }
+
+/* Toggle */
+.view-toggle { display: flex; gap: 0; margin-bottom: 24px; border-radius: var(--radius-sm); overflow: hidden; border: 1px solid var(--green); }
+.view-toggle button { flex: 1; padding: 12px; background: transparent; color: var(--green-light); border: none; font-size: 0.85rem; font-weight: 600; cursor: pointer; font-family: inherit; }
+.view-toggle button.active { background: var(--green); color: #fff; }
+
+/* Print */
+@media print {
+  body { background: #fff; color: #111; }
+  .back-link, .view-toggle, .nav-links { display: none; }
+  .stat-card { border: 1px solid #ccc; }
+  .overview, .project-card, .attack-plan { border-color: #333; }
+  .project-card .project-name { color: #333; }
+  .stat-card .stat-value { color: #333; }
+  .attack-number { background: #333; color: #fff; }
+}
+
+/* Footer */
+.footer { text-align: center; padding: 30px 0 10px; border-top: 1px solid rgba(255,255,255,0.06); margin-top: 40px; }
+.footer .powered-by { font-size: 0.65rem; color: var(--text-muted); letter-spacing: 0.5px; }
+.footer .brand { font-weight: 800; color: var(--green-light); }
+.footer .brand span { color: var(--gold); }
+
+/* Auth */
+#authGate { display: none; position: fixed; inset: 0; background: var(--bg); z-index: 9999; align-items: center; justify-content: center; }
+.auth-card { background: var(--bg-card); border-radius: var(--radius); padding: 36px 28px; max-width: 380px; width: 90%; text-align: center; box-shadow: 0 4px 24px rgba(0,0,0,0.3); border: 1px solid rgba(255,255,255,0.08); }
+.auth-logo { font-size: 2.8rem; margin-bottom: 12px; }
+.auth-card h2 { color: var(--green-pale); font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+.auth-subtitle { color: var(--text-muted); font-size: 0.88rem; margin-bottom: 28px; }
+#authInput { width: 100%; padding: 14px 16px; background: var(--bg); border: 1px solid rgba(255,255,255,0.1); border-radius: var(--radius-sm); color: var(--text); font-size: 1rem; margin-bottom: 12px; font-family: inherit; }
+#authInput:focus { outline: none; border-color: var(--green-light); }
+#authBtn { width: 100%; padding: 14px; background: var(--green); color: #fff; border: none; border-radius: var(--radius-sm); font-size: 1rem; font-weight: 700; cursor: pointer; font-family: inherit; }
+#authBtn:hover { background: var(--green-light); }
+#authBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+.auth-error { color: #e74c3c; font-size: 0.85rem; margin-top: 12px; min-height: 20px; }
+
+.loading { text-align: center; padding: 60px 0; color: var(--text-muted); font-size: 0.9rem; }
+</style>
+</head>
+<body>
+
+<!-- Auth Gate -->
+<div id="authGate">
+  <div class="auth-card">
+    <div class="auth-logo">&#127794;</div>
+    <h2>Pine Tree G.C.</h2>
+    <p class="auth-subtitle">Enter your email or access password</p>
+    <input type="text" id="authInput" placeholder="Email or password" autocomplete="off" autocapitalize="none">
+    <button id="authBtn" onclick="handleAuthSubmit()">Access App</button>
+    <p id="authError" class="auth-error"></p>
+  </div>
+</div>
+
+<div class="container">
+  <a href="braindump.html" class="back-link">&larr; Back to Brain Dump</a>
+  <div class="nav-links" style="display:flex;justify-content:center;gap:16px;margin:8px 0 16px">
+    <a href="index.html" style="font-size:0.75rem;color:#40916c;text-decoration:none;font-weight:600">&#128206; Receipts</a>
+    <a href="timetracker.html" style="font-size:0.75rem;color:#40916c;text-decoration:none;font-weight:600">&#9201; Time Tracker</a>
+    <a href="summary.html" style="font-size:0.75rem;color:#40916c;text-decoration:none;font-weight:600">&#128196; Receipt Summary</a>
+  </div>
+
+  <div id="content">
+    <div class="loading">Loading action plan...</div>
+  </div>
+
+  <div class="footer">
+    <div class="powered-by">Powered by <span class="brand">THE AI<span>TRUCKER</span></span></div>
+    <div class="powered-by" style="margin-top:4px;">For organizational purposes only — not tax, accounting, or legal advice.</div>
+  </div>
+</div>
+
+<script>
+// ═══════════════════════════════════════════
+//  SUMMARIZATION ENGINE
+// ═══════════════════════════════════════════
+function generateSummary(text) {
+  if (!text || !text.trim()) return { recap: '', time: [], tasks: [], materials: [], actions: [], costs: [] };
+  const sentences = text.split(/[.!?]+/).map(s => s.trim()).filter(s => s);
+
+  const timeRe = /(\d+\.?\d*)\s*(hours?|hrs?|minutes?|mins?|half\s*(?:an?\s*)?hours?)/gi;
+  const timeMentions = [];
+  let tm;
+  while ((tm = timeRe.exec(text)) !== null) {
+    let hours = parseFloat(tm[1]);
+    const unit = tm[2].toLowerCase();
+    if (unit.startsWith('min')) hours = hours / 60;
+    if (unit.includes('half')) hours = 0.5;
+    const start = Math.max(0, tm.index - 40);
+    const end = Math.min(text.length, tm.index + tm[0].length + 60);
+    const context = text.substring(start, end).replace(/\s+/g, ' ').trim();
+    timeMentions.push({ hours, raw: tm[0], context });
+  }
+
+  const actionRe = /(?:need\s+to|gotta|have\s+to|should|remind\s+me\s+to|don'?t\s+forget\s+to|make\s+sure\s+to)\s+([^.!?]{5,80})/gi;
+  const actions = [];
+  let am;
+  while ((am = actionRe.exec(text)) !== null) { actions.push(am[1].trim()); }
+
+  const materialWords = ['lumber','drywall','concrete','cement','pipe','pipes','wire','wiring','tile','tiles','shingles','plywood','insulation','paint','stain','nails','screws','bolts','siding','trim','molding','flooring','carpet','grout','caulk','adhesive','studs','joists','rafters','beams','rebar','gravel','sand','brick','stone','copper','pvc','romex','conduit','ductwork','roofing','decking','composite','hardwood','subfloor','drylock','thinset','mortar'];
+  const materialRe = new RegExp('\\b(' + materialWords.join('|') + ')\\b', 'gi');
+  const materialsFound = new Set();
+  let mm;
+  while ((mm = materialRe.exec(text)) !== null) { materialsFound.add(mm[1].toLowerCase()); }
+
+  const costRe = /\$[\d,]+\.?\d*/g;
+  const costs = [];
+  let cm;
+  while ((cm = costRe.exec(text)) !== null) {
+    const start = Math.max(0, cm.index - 30);
+    const end = Math.min(text.length, cm.index + cm[0].length + 30);
+    costs.push({ amount: cm[0], context: text.substring(start, end).replace(/\s+/g, ' ').trim() });
+  }
+
+  const taskWords = ['framing','electrical','plumbing','roofing','drywalling','painting','staining','demolition','demo','cleanup','clean up','grading','excavation','foundation','inspection','walkthrough','punch list','trim work','finish work','siding','flooring','tiling','landscaping','concrete work','pouring','installing','mounting','hanging','wiring','roughing','rough-in'];
+  const tasks = [];
+  sentences.forEach(s => {
+    const lower = s.toLowerCase();
+    taskWords.forEach(tw => {
+      if (lower.includes(tw) && !tasks.some(t => t.toLowerCase().includes(tw))) {
+        tasks.push(s.length > 100 ? s.substring(0, 100) + '...' : s);
+      }
+    });
+  });
+
+  let recap = '';
+  const totalH = timeMentions.reduce((sum, t) => sum + t.hours, 0);
+  const recapSentences = [];
+  if (tasks.length && totalH) {
+    recapSentences.push(`Spent ${totalH} hour${totalH !== 1 ? 's' : ''} on ${tasks.slice(0,3).map(t => t.split(/\s+/).slice(0,5).join(' ').toLowerCase()).join(', ')}.`);
+  } else if (totalH) {
+    recapSentences.push(`Logged ${totalH} hour${totalH !== 1 ? 's' : ''}.`);
+  } else if (tasks.length) {
+    recapSentences.push(`Worked on ${tasks.slice(0,3).map(t => t.split(/\s+/).slice(0,5).join(' ').toLowerCase()).join(', ')}.`);
+  } else if (sentences.length) {
+    recapSentences.push(sentences[0].length > 120 ? sentences[0].substring(0, 120) + '...' : sentences[0] + '.');
+  }
+  if (materialsFound.size) recapSentences.push(`Materials: ${Array.from(materialsFound).slice(0,5).join(', ')}.`);
+  if (costs.length) recapSentences.push(`Costs: ${costs.slice(0,3).map(c => c.amount).join(', ')}.`);
+  if (actions.length) recapSentences.push(`${actions.length} action item${actions.length !== 1 ? 's' : ''} flagged.`);
+  recap = recapSentences.join(' ');
+
+  return { recap, time: timeMentions, tasks: tasks.slice(0, 8), materials: Array.from(materialsFound), actions: actions.slice(0, 10), costs };
+}
+
+function escapeHtml(s) {
+  const d = document.createElement('div'); d.textContent = s; return d.innerHTML;
+}
+
+// ═══════════════════════════════════════════
+//  MAIN
+// ═══════════════════════════════════════════
+let db = null;
+let currentView = 'daily';
+
+async function init() {
+  const container = document.getElementById('content');
+  try {
+    const SQL = await initSqlJs({ locateFile: f => `https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.10.3/${f}` });
+    const tx = indexedDB.open('ReceiptCompilerStore', 1);
+    tx.onupgradeneeded = e => e.target.result.createObjectStore('db');
+    const idb = await new Promise((res, rej) => { tx.onsuccess = () => res(tx.result); tx.onerror = rej; });
+    const rtx = idb.transaction('db', 'readonly');
+    const store = rtx.objectStore('db');
+    const saved = await new Promise(res => { const r = store.get('receipt-compiler'); r.onsuccess = () => res(r.result); r.onerror = () => res(null); });
+
+    if (saved) {
+      db = new SQL.Database(new Uint8Array(saved));
+    } else {
+      db = new SQL.Database();
+    }
+
+    // Get view from URL param
+    const params = new URLSearchParams(window.location.search);
+    currentView = params.get('view') || 'daily';
+    const dateParam = params.get('date') || new Date().toISOString().split('T')[0];
+
+    renderSummary(dateParam);
+  } catch (err) {
+    container.innerHTML = `<div class="loading">Error loading data: ${err.message}</div>`;
+  }
+}
+
+function renderSummary(selectedDate) {
+  const container = document.getElementById('content');
+  const isWeekly = currentView === 'weekly';
+
+  let dateClause, label, sublabel;
+  if (isWeekly) {
+    const d = new Date(selectedDate + 'T12:00:00');
+    const day = d.getDay();
+    const monday = new Date(d);
+    monday.setDate(d.getDate() - (day === 0 ? 6 : day - 1));
+    const sunday = new Date(monday);
+    sunday.setDate(monday.getDate() + 6);
+    const monISO = monday.toISOString().split('T')[0];
+    const sunISO = sunday.toISOString().split('T')[0];
+    dateClause = `dump_date >= '${monISO}' AND dump_date <= '${sunISO}'`;
+    label = 'Weekly Action Plan';
+    sublabel = `${monday.toLocaleDateString('en-US', { month: 'long', day: 'numeric' })} \u2013 ${sunday.toLocaleDateString('en-US', { month: 'long', day: 'numeric', year: 'numeric' })}`;
+  } else {
+    dateClause = `dump_date = '${selectedDate}'`;
+    label = 'Daily Action Plan';
+    const d = new Date(selectedDate + 'T12:00:00');
+    sublabel = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' });
+  }
+
+  const rows = db.exec(`SELECT id, project_id, duration_ms, created_at FROM voice_dumps WHERE ${dateClause} AND status = 'ended' ORDER BY dump_date, created_at`);
+
+  if (!rows.length || !rows[0].values.length) {
+    container.innerHTML = `
+      <div class="summary-header">
+        <h1>&#127794; ${label}</h1>
+        <div class="subtitle">Pine Tree G.C.</div>
+        <div class="date-range">${sublabel}</div>
+      </div>
+      <div class="loading">No recordings for this period. Head back and start talking!</div>
+      <div class="view-toggle">
+        <button class="${!isWeekly ? 'active' : ''}" onclick="switchView('daily','${selectedDate}')">Daily</button>
+        <button class="${isWeekly ? 'active' : ''}" onclick="switchView('weekly','${selectedDate}')">Weekly</button>
+      </div>`;
+    return;
+  }
+
+  // Gather data
+  let allText = '';
+  let totalDuration = 0;
+  const dumpCount = rows[0].values.length;
+  const projectTexts = {};
+  const projectIds = {};
+
+  rows[0].values.forEach(([id, pid, duration]) => {
+    const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
+    const text = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
+    if (text) {
+      allText += (allText ? ' ' : '') + text;
+      let pName = 'General';
+      if (pid) {
+        const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
+        if (pRows.length && pRows[0].values.length) pName = pRows[0].values[0][0];
+      }
+      projectTexts[pName] = (projectTexts[pName] || '') + ' ' + text;
+      projectIds[pName] = pid;
+    }
+    totalDuration += (duration || 0);
+  });
+
+  const summary = generateSummary(allText);
+  const totalH = summary.time.reduce((sum, t) => sum + t.hours, 0);
+  const projectNames = Object.keys(projectTexts);
+
+  // Build Plan of Attack — top 5 priorities
+  const attackItems = buildPlanOfAttack(summary, projectTexts);
+
+  let html = `
+    <div class="view-toggle">
+      <button class="${!isWeekly ? 'active' : ''}" onclick="switchView('daily','${selectedDate}')">Daily</button>
+      <button class="${isWeekly ? 'active' : ''}" onclick="switchView('weekly','${selectedDate}')">Weekly</button>
+    </div>
+
+    <div class="summary-header">
+      <h1>&#127794; ${label}</h1>
+      <div class="subtitle">Pine Tree G.C.</div>
+      <div class="date-range">${sublabel}</div>
+    </div>
+
+    <div class="stats-row">
+      <div class="stat-card">
+        <div class="stat-value">${dumpCount}</div>
+        <div class="stat-label">Recordings</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${totalH ? totalH.toFixed(1) : '\u2014'}</div>
+        <div class="stat-label">Hours Mentioned</div>
+      </div>
+      <div class="stat-card">
+        <div class="stat-value">${projectNames.length}</div>
+        <div class="stat-label">Projects</div>
+      </div>
+    </div>
+
+    <div class="overview">
+      <p>${escapeHtml(summary.recap)}</p>
+    </div>`;
+
+  // Tasks by project
+  html += '<div class="section"><div class="section-title">Breakdown by Project</div>';
+  projectNames.forEach(pName => {
+    const pSummary = generateSummary(projectTexts[pName]);
+    html += `<div class="project-card">
+      <div class="project-name">${escapeHtml(pName)}</div>
+      <ul class="item-list">`;
+    if (pSummary.time.length) {
+      pSummary.time.forEach(t => { html += `<li class="time">${t.hours}h \u2014 ${escapeHtml(t.context)}</li>`; });
+    }
+    if (pSummary.tasks.length) {
+      pSummary.tasks.forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
+    }
+    if (pSummary.costs.length) {
+      pSummary.costs.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} \u2014 ${escapeHtml(c.context)}</li>`; });
+    }
+    if (!pSummary.time.length && !pSummary.tasks.length && !pSummary.costs.length) {
+      html += `<li class="task">${escapeHtml(pSummary.recap || 'Mentioned in recordings')}</li>`;
+    }
+    html += '</ul>';
+    if (pSummary.materials.length) {
+      html += `<div class="materials-line">Materials: ${pSummary.materials.join(', ')}</div>`;
+    }
+    html += '</div>';
+  });
+  html += '</div>';
+
+  // Plan of Attack
+  html += `<div class="attack-plan">
+    <div class="plan-title">&#127919; Plan of Attack — Top ${attackItems.length} Priorities</div>`;
+  attackItems.forEach((item, i) => {
+    html += `<div class="attack-item">
+      <div class="attack-number">${i + 1}</div>
+      <div>
+        <div class="attack-text">${escapeHtml(item.text)}</div>
+        <div class="attack-source">${escapeHtml(item.source)}</div>
+      </div>
+    </div>`;
+  });
+  html += '</div>';
+
+  container.innerHTML = html;
+}
+
+function buildPlanOfAttack(summary, projectTexts) {
+  const items = [];
+
+  // Priority 1: Action items (things explicitly flagged as "need to", "gotta", etc.)
+  summary.actions.forEach(a => {
+    items.push({ text: a, source: 'Action item from recording', priority: 1 });
+  });
+
+  // Priority 2: Time-sensitive tasks (anything with hours mentioned)
+  summary.time.forEach(t => {
+    const taskText = t.context.replace(t.raw, '').trim();
+    if (taskText && !items.some(i => i.text.toLowerCase().includes(taskText.toLowerCase().slice(0, 20)))) {
+      items.push({ text: `Follow up: ${taskText}`, source: `${t.hours}h logged`, priority: 2 });
+    }
+  });
+
+  // Priority 3: Materials to order/pick up
+  if (summary.materials.length) {
+    items.push({ text: `Pick up / order materials: ${summary.materials.slice(0, 5).join(', ')}`, source: 'Materials mentioned', priority: 3 });
+  }
+
+  // Priority 4: Costs to track/reconcile
+  if (summary.costs.length) {
+    const total = summary.costs.map(c => parseFloat(c.amount.replace(/[$,]/g, ''))).reduce((s, v) => s + v, 0);
+    items.push({ text: `Reconcile costs: ${summary.costs.map(c => c.amount).join(', ')} (${('$' + total.toFixed(2))})`, source: 'Expenses mentioned', priority: 4 });
+  }
+
+  // Priority 5: Per-project tasks not already covered
+  Object.keys(projectTexts).forEach(pName => {
+    const pSummary = generateSummary(projectTexts[pName]);
+    pSummary.tasks.forEach(t => {
+      const shortTask = t.split(/\s+/).slice(0, 8).join(' ');
+      if (!items.some(i => i.text.toLowerCase().includes(shortTask.toLowerCase().slice(0, 20)))) {
+        items.push({ text: shortTask, source: pName, priority: 5 });
+      }
+    });
+  });
+
+  // Sort by priority, take top 5
+  items.sort((a, b) => a.priority - b.priority);
+  return items.slice(0, 5);
+}
+
+function switchView(view, date) {
+  currentView = view;
+  const url = new URL(window.location);
+  url.searchParams.set('view', view);
+  url.searchParams.set('date', date);
+  window.history.replaceState({}, '', url);
+  renderSummary(date);
+}
+
+// ═══════════════════════════════════════════
+//  AUTH
+// ═══════════════════════════════════════════
+const AUTH_KEY = 'ptgc_auth';
+const TOKEN_TTL = 30 * 24 * 60 * 60 * 1000;
+const PW_HASH = '9580ebbea4016740751249f810a72147a92341b64fc4d01dc54cc66b430e0682';
+const EMAIL_WHITELIST = [
+  'd987b6d3d24441ffda68347f1ba5f93ca4a49e585e40dc5b695dab7599caf84d', // joykling@aol.com
+  'fde63ad6e83f4543d78cd70fa4ce5de23afe0981b24bfca2ad2bfcca779b0671', // ddavisredsquirrel@icloud.com
+  '5ab9ad045783de9dcd6b1d6e33976eccddaac996e8ac794edfadbfe06433f919', // austin@distinctivepatios.com
+  '4e79ff3cc5019c8b5beae79a73f9ebd99abb7fa396cb7cebf8593e6e6809ac3a', // elliott@distinctivepatios.com
+  'b7d25bd668874f9055a5ab381d54370aa7beb775338973c8c05d2a64b0b6b283', // bmhsolutions3711@gmail.com
+  '17092e7d714896654196e8fb93039b3101f7f3e8c7f33c302be420d69a58d996', // bmhs3711@gmail.com
+];
+
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function startApp() {
+  const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+  if (saved && saved.expiry > Date.now()) { init(); return; }
+  const gate = document.getElementById('authGate');
+  gate.style.display = 'flex';
+  const input = document.getElementById('authInput');
+  input.focus();
+  input.addEventListener('keypress', e => { if (e.key === 'Enter') handleAuthSubmit(); });
+}
+
+async function handleAuthSubmit() {
+  const input = document.getElementById('authInput');
+  const btn = document.getElementById('authBtn');
+  const errEl = document.getElementById('authError');
+  const val = input.value.trim();
+  if (!val) { errEl.textContent = 'Please enter your email or password.'; return; }
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  errEl.textContent = '';
+  const isEmail = val.includes('@');
+  const hash = await sha256(isEmail ? val.toLowerCase() : val);
+  const authorized = isEmail ? EMAIL_WHITELIST.includes(hash) : hash === PW_HASH;
+  if (authorized) {
+    localStorage.setItem(AUTH_KEY, JSON.stringify({ expiry: Date.now() + TOKEN_TTL }));
+    document.getElementById('authGate').style.display = 'none';
+    init();
+  } else {
+    errEl.textContent = isEmail ? 'Email not recognized.' : 'Incorrect password.';
+    btn.disabled = false;
+    btn.textContent = 'Access App';
+    input.value = '';
+    input.focus();
+  }
+}
+
+startApp();
+</script>
+</body>
+</html>

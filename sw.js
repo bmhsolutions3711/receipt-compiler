@@ -1,4 +1,4 @@
-const CACHE_NAME = 'receipt-compiler-v22';
+const CACHE_NAME = 'receipt-compiler-v23';
 const ASSETS = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const ASSETS = [
   './timetracker.html',
   './time-summary.html',
   './braindump.html',
+  './dump-summary.html',
   './manifest.json',
   './icons/icon-192.png',
   './icons/icon-512.png'

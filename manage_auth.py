@@ -11,7 +11,7 @@ Usage:
 import sys, hashlib, re, subprocess, os
 
 REPO_DIR   = os.path.dirname(os.path.abspath(__file__))
-HTML_FILES = ['index.html', 'timetracker.html', 'summary.html', 'time-summary.html', 'braindump.html']
+HTML_FILES = ['index.html', 'timetracker.html', 'summary.html', 'time-summary.html', 'braindump.html', 'dump-summary.html']
 
 def sha256(s):
     return hashlib.sha256(s.encode()).hexdigest()
