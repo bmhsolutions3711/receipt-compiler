@@ -811,7 +811,7 @@ async function init() {
     toast('Ready to go!', 'success');
   } catch (err) {
     console.error('Init failed:', err);
-    toast('Failed to initialize database', 'error');
+    toast('DB error: ' + (err.message || err), 'error');
   }
 }
 
