@@ -193,6 +193,32 @@ body {
 .summary-group { margin-top: 12px; }
 .summary-group strong { display: block; font-size: 0.78rem; color: var(--gold); text-transform: uppercase; letter-spacing: 1px; margin-bottom: 6px; }
 
+/* ─── Running Log ─── */
+.running-log {
+  background: var(--bg-card); border-radius: var(--radius); padding: 16px;
+  margin-bottom: 16px; border: 1px solid rgba(255,255,255,0.06);
+  max-height: 400px; overflow-y: auto;
+}
+.running-log .log-entry {
+  padding: 10px 0; border-bottom: 1px solid rgba(255,255,255,0.04);
+  font-size: 0.88rem; line-height: 1.6; color: var(--text);
+}
+.running-log .log-entry:last-child { border-bottom: none; }
+.running-log .log-meta {
+  display: flex; justify-content: space-between; margin-bottom: 4px;
+}
+.running-log .log-time { font-size: 0.75rem; font-weight: 700; color: var(--gold); }
+.running-log .log-project { font-size: 0.7rem; color: var(--green-light); font-weight: 600; }
+.running-log .log-text { color: var(--text); }
+.running-log .log-delete { font-size: 0.7rem; color: var(--danger); cursor: pointer; opacity: 0.6; }
+.running-log .log-delete:hover { opacity: 1; }
+
+/* ─── Summary Buttons ─── */
+.summary-buttons {
+  display: flex; gap: 10px; margin-bottom: 16px; justify-content: center;
+}
+.summary-buttons .btn { flex: 1; max-width: 200px; }
+
 /* ─── Time Insert Button ─── */
 .time-insert-btn {
   display: inline-flex; align-items: center; gap: 4px;
@@ -366,20 +392,21 @@ body {
 
   <!-- End Session -->
   <div class="end-session-bar" id="endSessionBar">
-    <button class="btn btn-gold btn-block" onclick="endSession()">&#9724; End &amp; Summarize</button>
+    <button class="btn btn-gold btn-block" onclick="endSession()">&#9724; End Recording</button>
   </div>
 
-  <!-- Daily / Weekly Summary Toggle -->
-  <div class="summary-toggle" id="summaryToggle" style="display:none">
-    <button class="active" onclick="showSummaryView('daily')" id="btnDaily">Daily Summary</button>
-    <button onclick="showSummaryView('weekly')" id="btnWeekly">Weekly Summary</button>
+  <!-- Running Log -->
+  <div class="section-label" id="logLabel" style="display:none">Today's Log</div>
+  <div class="running-log" id="runningLog" style="display:none"></div>
+
+  <!-- Summarize Buttons -->
+  <div class="summary-buttons" id="summaryButtons" style="display:none">
+    <button class="btn btn-gold" onclick="showSummaryView('daily')">Summarize Day</button>
+    <button class="btn btn-outline" onclick="showSummaryView('weekly')">Summarize Week</button>
   </div>
 
   <!-- Summary View Container -->
   <div id="summaryView"></div>
-
-  <!-- Today's Dumps -->
-  <div id="dumpList"></div>
 
   <!-- Empty State -->
   <div class="empty-state" id="emptyState" style="display:none">
@@ -440,8 +467,6 @@ let fullTranscript = '';
 let silenceTimer = null;
 let recordingStartTime = null;
 let selectedDate = todayISO();
-let expandedDumpId = null;
-let currentSummaryView = 'daily';
 
 const SILENCE_TIMEOUT = 5000;
 const LS_ACTIVE_KEY = 'ptgc_active_dump';
@@ -881,12 +906,11 @@ function dismissRecovery() {
 }
 
 // ═══════════════════════════════════════════
-//  END SESSION & SUMMARIZE
+//  END SESSION
 // ═══════════════════════════════════════════
 async function endSession() {
   stopRecording();
   if (!activeDumpId || !fullTranscript.trim()) {
-    // Nothing to save — clean up
     if (activeDumpId) {
       db.run('DELETE FROM voice_chunks WHERE dump_id = ?', [activeDumpId]);
       db.run('DELETE FROM voice_dumps WHERE id = ?', [activeDumpId]);
@@ -900,17 +924,16 @@ async function endSession() {
   }
 
   const duration = Date.now() - (recordingStartTime || Date.now());
-  const summary = generateSummary(fullTranscript);
 
-  db.run('UPDATE voice_dumps SET status = ?, summary = ?, duration_ms = ? WHERE id = ?',
-    ['ended', JSON.stringify(summary), duration, activeDumpId]);
+  db.run('UPDATE voice_dumps SET status = ?, duration_ms = ? WHERE id = ?',
+    ['ended', duration, activeDumpId]);
   await persistDB();
 
   clearLocalStorageBackup();
   activeDumpId = null;
   resetRecordingUI();
   loadDumps();
-  toast('Session saved & summarized!', 'success');
+  toast('Entry saved!', 'success');
 }
 
 function resetRecordingUI() {
@@ -1045,119 +1068,54 @@ function generateSummary(text) {
 }
 
 // ═══════════════════════════════════════════
-//  LOAD & RENDER DUMPS
+//  LOAD & RENDER RUNNING LOG
 // ═══════════════════════════════════════════
 function loadDumps() {
   const rows = db.exec(
-    "SELECT id, project_id, status, summary, duration_ms, created_at FROM voice_dumps WHERE dump_date = ? AND status = 'ended' ORDER BY created_at DESC",
+    "SELECT id, project_id, duration_ms, created_at FROM voice_dumps WHERE dump_date = ? AND status = 'ended' ORDER BY created_at ASC",
     [selectedDate]
   );
-  const list = document.getElementById('dumpList');
+  const log = document.getElementById('runningLog');
+  const logLabel = document.getElementById('logLabel');
   const empty = document.getElementById('emptyState');
-  const toggle = document.getElementById('summaryToggle');
+  const buttons = document.getElementById('summaryButtons');
 
   if (!rows.length || !rows[0].values.length) {
-    list.innerHTML = '';
+    log.innerHTML = '';
+    log.style.display = 'none';
+    logLabel.style.display = 'none';
     empty.style.display = 'block';
-    toggle.style.display = 'none';
+    buttons.style.display = 'none';
     document.getElementById('summaryView').innerHTML = '';
     return;
   }
 
   empty.style.display = 'none';
-  toggle.style.display = 'flex';
+  log.style.display = 'block';
+  logLabel.style.display = 'block';
+  buttons.style.display = 'flex';
 
-  const dumps = rows[0].values.map(([id, pid, status, summary, duration, created]) => {
-    // Load full text from chunks
+  // Render running log — all entries chronologically
+  log.innerHTML = rows[0].values.map(([id, pid, duration, created]) => {
     const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
     const fullText = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
-    // Get project name
     let projectName = 'General';
     if (pid) {
       const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
       if (pRows.length && pRows[0].values.length) projectName = pRows[0].values[0][0];
     }
-    let parsedSummary = {};
-    try { parsedSummary = JSON.parse(summary || '{}'); } catch (e) {}
-    return { id, pid, projectName, fullText, summary: parsedSummary, duration, created };
-  });
-
-  // Render dump cards
-  list.innerHTML = dumps.map(d => {
-    const isExpanded = expandedDumpId === d.id;
-    const preview = d.fullText.length > 120 ? d.fullText.substring(0, 120) + '...' : d.fullText;
-    const dur = d.duration ? formatDuration(d.duration) : '';
-
-    if (isExpanded) {
-      return renderExpandedDump(d);
-    }
     return `
-      <div class="dump-card" onclick="expandDump(${d.id})">
-        <div class="meta">
-          <span class="time">${formatTime(d.created)}</span>
-          <span class="project-tag">${escapeHtml(d.projectName)}</span>
-          ${dur ? `<span class="duration">${dur}</span>` : ''}
+      <div class="log-entry">
+        <div class="log-meta">
+          <span><span class="log-time">${formatTime(created)}</span> <span class="log-project">${escapeHtml(projectName)}</span></span>
+          <span class="log-delete" onclick="deleteDump(${id})">delete</span>
         </div>
-        <div class="preview">${escapeHtml(preview)}</div>
-      </div>
-    `;
+        <div class="log-text">${escapeHtml(fullText)}</div>
+      </div>`;
   }).join('');
 
-  // Refresh summary view
-  showSummaryView(currentSummaryView);
-}
-
-function renderExpandedDump(d) {
-  const s = d.summary || {};
-  let html = `<div class="dump-expanded" id="dump-${d.id}">
-    <div class="meta" style="margin-bottom:12px;display:flex;justify-content:space-between;align-items:center">
-      <span class="time" style="font-size:0.9rem;font-weight:700;color:var(--gold)">${formatTime(d.created)}</span>
-      <div style="display:flex;gap:8px">
-        <button class="btn btn-outline btn-sm" onclick="event.stopPropagation();collapseDump()">Collapse</button>
-        <button class="btn btn-danger btn-sm" onclick="event.stopPropagation();deleteDump(${d.id})">Delete</button>
-      </div>
-    </div>`;
-
-  // Summary
-  if (s.recap || (s.time && s.time.length) || (s.actions && s.actions.length)) {
-    html += `<div class="summary-section">
-      <h4>Summary</h4>`;
-    if (s.recap) html += `<div class="recap">${escapeHtml(s.recap)}</div>`;
-    html += '<ul class="items">';
-    if (s.time && s.time.length) {
-      s.time.forEach((t, i) => {
-        const inserted = isTimeInserted(d.id, i);
-        html += `<li class="time">${t.hours}h — ${escapeHtml(t.context)}
-          ${!inserted ? `<button class="time-insert-btn" onclick="event.stopPropagation();insertTime(${d.id},${i},${t.hours},'${escapeHtml(t.context).replace(/'/g, "\\'")}')">+ Add to Time Tracker</button>` : `<span class="time-insert-btn inserted">&#10003; Added</span>`}
-        </li>`;
-      });
-    }
-    if (s.tasks && s.tasks.length) s.tasks.forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
-    if (s.materials && s.materials.length) s.materials.forEach(m => { html += `<li class="material">${escapeHtml(m)}</li>`; });
-    if (s.actions && s.actions.length) s.actions.forEach(a => { html += `<li class="action">${escapeHtml(a)}</li>`; });
-    if (s.costs && s.costs.length) s.costs.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} — ${escapeHtml(c.context)}</li>`; });
-    html += '</ul></div>';
-  }
-
-  // Full transcript
-  html += `<div class="section-label" style="margin-top:16px">Full Transcript</div>
-    <div class="full-text">${escapeHtml(d.fullText)}</div>
-  </div>`;
-  return html;
-}
-
-function expandDump(id) {
-  expandedDumpId = id;
-  loadDumps();
-  setTimeout(() => {
-    const el = document.getElementById('dump-' + id);
-    if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  }, 50);
-}
-
-function collapseDump() {
-  expandedDumpId = null;
-  loadDumps();
+  // Scroll to bottom of log
+  log.scrollTop = log.scrollHeight;
 }
 
 async function deleteDump(id) {
@@ -1210,16 +1168,12 @@ async function insertTime(dumpId, index, hours, context) {
 //  DAILY & WEEKLY SUMMARIES
 // ═══════════════════════════════════════════
 function showSummaryView(view) {
-  currentSummaryView = view;
-  document.getElementById('btnDaily').className = view === 'daily' ? 'active' : '';
-  document.getElementById('btnWeekly').className = view === 'weekly' ? 'active' : '';
-
   // Gather all raw text from dumps for this period
   let dateClause;
   let label;
   if (view === 'daily') {
-    dateClause = `dump_date = '${selectedDate}'`;
-    label = 'Daily Summary';
+    const d = new Date(selectedDate + 'T12:00:00');
+    label = d.toLocaleDateString('en-US', { weekday: 'long', month: 'long', day: 'numeric' });
   } else {
     const d = new Date(selectedDate + 'T12:00:00');
     const day = d.getDay();
@@ -1230,8 +1184,9 @@ function showSummaryView(view) {
     const monISO = monday.toISOString().split('T')[0];
     const sunISO = sunday.toISOString().split('T')[0];
     dateClause = `dump_date >= '${monISO}' AND dump_date <= '${sunISO}'`;
-    label = 'Weekly Summary (Mon\u2013Sun)';
+    label = `Week of ${monday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })} \u2013 ${sunday.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })}`;
   }
+  if (!dateClause) dateClause = `dump_date = '${selectedDate}'`;
 
   const rows = db.exec(
     `SELECT id, project_id, duration_ms FROM voice_dumps WHERE ${dateClause} AND status = 'ended' ORDER BY dump_date, created_at`
@@ -1239,15 +1194,15 @@ function showSummaryView(view) {
 
   const container = document.getElementById('summaryView');
   if (!rows.length || !rows[0].values.length) {
-    container.innerHTML = '';
+    container.innerHTML = '<div class="summary-section"><div class="recap">No recordings to summarize for this period.</div></div>';
     return;
   }
 
-  // Combine ALL raw text from all dumps in this period
+  // Combine ALL raw text, grouped by project
   let allText = '';
   let totalDuration = 0;
   const dumpCount = rows[0].values.length;
-  const projectTexts = {}; // group text by project
+  const projectTexts = {};
 
   rows[0].values.forEach(([id, pid, duration]) => {
     const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
@@ -1272,67 +1227,58 @@ function showSummaryView(view) {
   // Generate fresh summary from combined raw text
   const summary = generateSummary(allText);
 
-  // Build readable output
   let html = `<div class="summary-section">
-    <h4>${escapeHtml(label)}</h4>
-    <div style="color:var(--text-muted);font-size:0.78rem;margin-bottom:8px">${dumpCount} recording${dumpCount !== 1 ? 's' : ''}${totalDuration ? ' \u2014 ' + formatDuration(totalDuration) + ' total' : ''}</div>`;
+    <h4>${escapeHtml(label)}</h4>`;
 
-  // Recap paragraph
+  // 1. Paragraph summary
   if (summary.recap) {
     html += `<div class="recap">${escapeHtml(summary.recap)}</div>`;
   }
 
-  // Time
-  if (summary.time.length) {
-    html += '<div class="summary-group"><strong>Time</strong><ul class="items">';
-    summary.time.forEach(t => { html += `<li class="time">${t.hours}h \u2014 ${escapeHtml(t.context)}</li>`; });
-    html += '</ul></div>';
-  }
+  // 2. Tasks breakdown by project
+  const projectNames = Object.keys(projectTexts);
+  html += '<div class="summary-group"><strong>Tasks by Project</strong>';
+  projectNames.forEach(pName => {
+    const pSummary = generateSummary(projectTexts[pName]);
+    html += `<div style="margin:8px 0;padding:10px 14px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--gold)">
+      <div style="font-weight:700;color:var(--gold);font-size:0.85rem;margin-bottom:6px">${escapeHtml(pName)}</div>`;
+    if (pSummary.time.length) {
+      html += '<ul class="items">';
+      pSummary.time.forEach(t => { html += `<li class="time">${t.hours}h \u2014 ${escapeHtml(t.context)}</li>`; });
+      html += '</ul>';
+    }
+    if (pSummary.tasks.length) {
+      html += '<ul class="items">';
+      pSummary.tasks.forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
+      html += '</ul>';
+    }
+    if (pSummary.materials.length) {
+      html += `<div style="font-size:0.8rem;color:var(--text-muted);margin-top:4px">Materials: ${pSummary.materials.join(', ')}</div>`;
+    }
+    if (pSummary.costs.length) {
+      html += '<ul class="items">';
+      pSummary.costs.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} \u2014 ${escapeHtml(c.context)}</li>`; });
+      html += '</ul>';
+    }
+    if (!pSummary.time.length && !pSummary.tasks.length) {
+      html += `<div style="font-size:0.82rem;color:var(--text)">${escapeHtml(pSummary.recap || 'No structured details extracted.')}</div>`;
+    }
+    html += '</div>';
+  });
+  html += '</div>';
 
-  // Tasks
-  if (summary.tasks.length) {
-    html += '<div class="summary-group"><strong>Tasks</strong><ul class="items">';
-    summary.tasks.forEach(t => { html += `<li class="task">${escapeHtml(t)}</li>`; });
-    html += '</ul></div>';
-  }
-
-  // Materials
-  if (summary.materials.length) {
-    html += '<div class="summary-group"><strong>Materials</strong><ul class="items">';
-    summary.materials.forEach(m => { html += `<li class="material">${escapeHtml(m)}</li>`; });
-    html += '</ul></div>';
-  }
-
-  // Action Items
+  // 3. Action items at bottom
   if (summary.actions.length) {
-    html += '<div class="summary-group"><strong>Action Items</strong><ul class="items">';
+    html += '<div class="summary-group" style="margin-top:16px;padding-top:12px;border-top:1px solid rgba(255,255,255,0.08)"><strong>Action Items</strong><ul class="items">';
     summary.actions.forEach(a => { html += `<li class="action">${escapeHtml(a)}</li>`; });
     html += '</ul></div>';
   }
 
-  // Costs
-  if (summary.costs.length) {
-    html += '<div class="summary-group"><strong>Costs</strong><ul class="items">';
-    summary.costs.forEach(c => { html += `<li class="cost">${escapeHtml(c.amount)} \u2014 ${escapeHtml(c.context)}</li>`; });
-    html += '</ul></div>';
-  }
-
-  // Per-project breakdown (weekly view or multiple projects)
-  const projectNames = Object.keys(projectTexts);
-  if (projectNames.length > 1) {
-    html += '<div class="summary-group" style="margin-top:16px"><strong>By Project</strong>';
-    projectNames.forEach(pName => {
-      const pSummary = generateSummary(projectTexts[pName]);
-      html += `<div style="margin:8px 0;padding:8px 12px;background:rgba(255,255,255,0.03);border-radius:8px;border-left:3px solid var(--gold)">
-        <div style="font-weight:700;color:var(--gold);font-size:0.85rem;margin-bottom:4px">${escapeHtml(pName)}</div>
-        <div style="font-size:0.82rem;color:var(--text)">${escapeHtml(pSummary.recap || 'No details extracted.')}</div>
-      </div>`;
-    });
-    html += '</div>';
-  }
-
   html += '</div>';
   container.innerHTML = html;
+
+  // Scroll to summary
+  container.scrollIntoView({ behavior: 'smooth', block: 'start' });
 }
 
 // ═══════════════════════════════════════════
