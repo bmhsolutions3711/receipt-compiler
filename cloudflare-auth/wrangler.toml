@@ -1,0 +1,9 @@
+name = "ptgc-auth"
+main = "worker.js"
+compatibility_date = "2024-11-01"
+account_id = "77da61f4172591bbcbef064bd748a034"
+
+[[d1_databases]]
+binding = "DB"
+database_name = "ptgc-auth-db"
+database_id = "665658f6-e0d3-43e0-8b93-92b181802138"

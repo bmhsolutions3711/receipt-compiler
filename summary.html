@@ -280,9 +280,77 @@ tfoot .total-value { text-align: right; color: var(--gold-light); font-size: 1.1
   .col-amount, tfoot .total-value { color: #1b4332; }
   tfoot td { border-top-color: #333; }
 }
+
+/* ─── Auth Gate ─── */
+#authGate {
+  position: fixed;
+  inset: 0;
+  background: var(--bg);
+  z-index: 9999;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+.auth-card {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  padding: 40px 28px;
+  max-width: 360px;
+  width: 100%;
+  text-align: center;
+  box-shadow: 0 4px 24px rgba(0,0,0,0.3);
+  border: 1px solid rgba(255,255,255,0.08);
+}
+.auth-logo { font-size: 2.8rem; margin-bottom: 12px; }
+.auth-card h2 { color: var(--green-pale); font-size: 1.4rem; font-weight: 800; margin-bottom: 6px; }
+.auth-subtitle { color: var(--text-muted); font-size: 0.88rem; margin-bottom: 28px; }
+#authEmail {
+  width: 100%;
+  padding: 14px 16px;
+  background: var(--bg);
+  border: 1px solid rgba(255,255,255,0.1);
+  border-radius: var(--radius-sm);
+  color: var(--text);
+  font-size: 1rem;
+  margin-bottom: 12px;
+  font-family: inherit;
+}
+#authEmail:focus { outline: none; border-color: var(--green-light); }
+#authBtn {
+  width: 100%;
+  padding: 14px;
+  background: var(--green);
+  color: #fff;
+  border: none;
+  border-radius: var(--radius-sm);
+  font-size: 1rem;
+  font-weight: 700;
+  cursor: pointer;
+  font-family: inherit;
+  transition: background 0.15s;
+}
+#authBtn:hover { background: var(--green-light); }
+#authBtn:disabled { opacity: 0.6; cursor: not-allowed; }
+.auth-error { color: #e74c3c; font-size: 0.85rem; margin-top: 12px; min-height: 20px; }
+.auth-footer-note { color: var(--text-muted); font-size: 0.72rem; margin-top: 16px; letter-spacing: 0.5px; }
 </style>
 </head>
 <body>
+
+<!-- Auth Gate -->
+<div id="authGate" style="display:none">
+  <div class="auth-card">
+    <div class="auth-logo">&#127794;</div>
+    <h2>Pine Tree G.C.</h2>
+    <p class="auth-subtitle">Enter your email or access password</p>
+    <input type="text" id="authInput" placeholder="Email or password" autocomplete="off" autocapitalize="none">
+    <button id="authBtn" onclick="handleAuthSubmit()">Access App</button>
+    <p id="authError" class="auth-error"></p>
+    <p class="auth-footer-note">Powered by THEAI TRUCKER &bull; BMH Solutions LLC</p>
+  </div>
+</div>
+
 <div class="container">
   <a href="index.html" class="back-link">&larr; Back to Receipts</a>
 
@@ -487,7 +555,59 @@ function escapeHtml(str) {
   return d.innerHTML;
 }
 
-loadSummary();
+// ─── Auth Gate ───
+const AUTH_KEY = 'ptgc_auth';
+const TOKEN_TTL = 30 * 24 * 60 * 60 * 1000; // 30 days
+const PW_HASH = '9580ebbea4016740751249f810a72147a92341b64fc4d01dc54cc66b430e0682';
+const EMAIL_WHITELIST = [
+  'd987b6d3d24441ffda68347f1ba5f93ca4a49e585e40dc5b695dab7599caf84d', // joykling@aol.com
+  'fde63ad6e83f4543d78cd70fa4ce5de23afe0981b24bfca2ad2bfcca779b0671', // ddavisredsquirrel@icloud.com
+  '5ab9ad045783de9dcd6b1d6e33976eccddaac996e8ac794edfadbfe06433f919', // austin@distinctivepatios.com
+  '4e79ff3cc5019c8b5beae79a73f9ebd99abb7fa396cb7cebf8593e6e6809ac3a', // elliott@distinctivepatios.com
+  'b7d25bd668874f9055a5ab381d54370aa7beb775338973c8c05d2a64b0b6b283', // bmhsolutions3711@gmail.com
+];
+
+async function sha256(str) {
+  const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+  return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+}
+
+async function startApp() {
+  const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
+  if (saved && saved.expiry > Date.now()) { loadSummary(); return; }
+  const gate = document.getElementById('authGate');
+  gate.style.display = 'flex';
+  const input = document.getElementById('authInput');
+  input.focus();
+  input.addEventListener('keypress', e => { if (e.key === 'Enter') handleAuthSubmit(); });
+}
+
+async function handleAuthSubmit() {
+  const input = document.getElementById('authInput');
+  const btn = document.getElementById('authBtn');
+  const errEl = document.getElementById('authError');
+  const val = input.value.trim();
+  if (!val) { errEl.textContent = 'Please enter your email or password.'; return; }
+  btn.disabled = true;
+  btn.textContent = 'Checking...';
+  errEl.textContent = '';
+  const isEmail = val.includes('@');
+  const hash = await sha256(isEmail ? val.toLowerCase() : val);
+  const authorized = isEmail ? EMAIL_WHITELIST.includes(hash) : hash === PW_HASH;
+  if (authorized) {
+    localStorage.setItem(AUTH_KEY, JSON.stringify({ expiry: Date.now() + TOKEN_TTL }));
+    document.getElementById('authGate').style.display = 'none';
+    loadSummary();
+  } else {
+    errEl.textContent = isEmail ? 'Email not recognized. Contact your project manager.' : 'Incorrect password. Contact your project manager.';
+    btn.disabled = false;
+    btn.textContent = 'Access App';
+    input.value = '';
+    input.focus();
+  }
+}
+
+startApp();
 </script>
 </body>
 </html>
