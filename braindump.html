@@ -437,6 +437,7 @@ let chunkIndex = 0;
 let fullTranscript = '';
 let silenceTimer = null;
 let recordingStartTime = null;
+let processedResultCount = 0;
 let selectedDate = todayISO();
 let expandedDumpId = null;
 let currentSummaryView = 'daily';
@@ -623,6 +624,9 @@ function initSpeech() {
     for (let i = event.resultIndex; i < event.results.length; i++) {
       const result = event.results[i];
       if (result.isFinal) {
+        // Skip results we already processed (prevents duplication on auto-restart)
+        if (i < processedResultCount) continue;
+        processedResultCount = i + 1;
         const text = result[0].transcript.trim();
         if (text) {
           fullTranscript += (fullTranscript ? ' ' : '') + text;
@@ -657,6 +661,7 @@ function initSpeech() {
   recognition.onend = () => {
     // Auto-restart if still recording (Android Chrome stops after ~60s)
     if (isRecording) {
+      processedResultCount = 0; // Reset — new recognition session has fresh results
       try { recognition.start(); } catch (e) { /* already started */ }
     }
   };
@@ -684,6 +689,7 @@ async function startRecording() {
     activeDumpId = rows[0].values[0][0];
     chunkIndex = 0;
     fullTranscript = '';
+    processedResultCount = 0;
     recordingStartTime = Date.now();
     await persistDB();
     saveToLocalStorage();
