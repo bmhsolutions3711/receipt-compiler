@@ -345,7 +345,7 @@ body {
   <!-- Project Selector (optional) -->
   <div class="project-bar">
     <select id="projectSelect">
-      <option value="">— No Project (General) —</option>
+      <option value="">— General (All Projects) —</option>
     </select>
     <button class="btn btn-gold btn-sm" onclick="showAddProject()">+ New</button>
   </div>
@@ -1066,7 +1066,7 @@ function loadDumps() {
     const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
     const fullText = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
     // Get project name
-    let projectName = '';
+    let projectName = 'General';
     if (pid) {
       const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
       if (pRows.length && pRows[0].values.length) projectName = pRows[0].values[0][0];
@@ -1089,7 +1089,7 @@ function loadDumps() {
       <div class="dump-card" onclick="expandDump(${d.id})">
         <div class="meta">
           <span class="time">${formatTime(d.created)}</span>
-          ${d.projectName ? `<span class="project-tag">${escapeHtml(d.projectName)}</span>` : ''}
+          <span class="project-tag">${escapeHtml(d.projectName)}</span>
           ${dur ? `<span class="duration">${dur}</span>` : ''}
         </div>
         <div class="preview">${escapeHtml(preview)}</div>
@@ -1238,7 +1238,7 @@ function getAllDumpsForView(view) {
   return rows[0].values.map(([id, pid, summary, duration, created, dumpDate]) => {
     const chunks = db.exec('SELECT text FROM voice_chunks WHERE dump_id = ? ORDER BY chunk_index', [id]);
     const fullText = chunks.length ? chunks[0].values.map(r => r[0]).join(' ') : '';
-    let projectName = '';
+    let projectName = 'General';
     if (pid) {
       const pRows = db.exec('SELECT name FROM projects WHERE id = ?', [pid]);
       if (pRows.length && pRows[0].values.length) projectName = pRows[0].values[0][0];
@@ -1343,7 +1343,7 @@ function loadProjects() {
   const select = document.getElementById('projectSelect');
   const current = select.value;
   const rows = db.exec('SELECT id, name FROM projects ORDER BY name');
-  select.innerHTML = '<option value="">— No Project (General) —</option>';
+  select.innerHTML = '<option value="">— General (All Projects) —</option>';
   if (rows.length && rows[0].values) {
     rows[0].values.forEach(([id, name]) => {
       const opt = document.createElement('option');
