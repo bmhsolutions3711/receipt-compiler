@@ -102,6 +102,71 @@ body {
   margin-top: 4px;
 }
 
+/* ─── Vendor Breakdown ─── */
+.vendor-breakdown {
+  background: var(--bg-card);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-bottom: 28px;
+}
+
+.vendor-breakdown h3 {
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  color: var(--green-pale);
+  background: var(--green-dark);
+  padding: 12px 14px;
+}
+
+.vendor-row {
+  display: flex;
+  align-items: center;
+  padding: 11px 14px;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  gap: 10px;
+}
+
+.vendor-row:last-child { border-bottom: none; }
+
+.vendor-name {
+  font-weight: 600;
+  font-size: 0.9rem;
+  flex: 1;
+}
+
+.vendor-count {
+  font-size: 0.75rem;
+  color: var(--text-muted);
+  background: rgba(255,255,255,0.06);
+  padding: 2px 8px;
+  border-radius: 20px;
+}
+
+.vendor-bar-wrap {
+  flex: 2;
+  background: rgba(255,255,255,0.06);
+  border-radius: 4px;
+  height: 6px;
+  overflow: hidden;
+}
+
+.vendor-bar {
+  height: 100%;
+  background: var(--green-light);
+  border-radius: 4px;
+  transition: width 0.4s ease;
+}
+
+.vendor-amount {
+  font-weight: 700;
+  color: var(--gold);
+  font-size: 0.9rem;
+  text-align: right;
+  min-width: 70px;
+}
+
 /* ─── Receipt Table ─── */
 .table-wrap {
   background: var(--bg-card);
@@ -281,6 +346,30 @@ async function loadSummary() {
     const dates = receipts.map(r => r[2]).filter(Boolean).sort();
     const dateRange = dates.length ? `${formatDate(dates[0])} — ${formatDate(dates[dates.length - 1])}` : '';
 
+    // ─── Vendor rollup ───
+    const vendorMap = {};
+    receipts.forEach(([vendor, amount]) => {
+      const key = (vendor || 'Unknown').trim();
+      if (!vendorMap[key]) vendorMap[key] = { total: 0, count: 0 };
+      vendorMap[key].total += (amount || 0);
+      vendorMap[key].count++;
+    });
+    const vendors = Object.entries(vendorMap)
+      .sort((a, b) => b[1].total - a[1].total);
+    const maxVendorTotal = vendors.length ? vendors[0][1].total : 1;
+
+    const vendorHTML = vendors.map(([name, data]) => {
+      const pct = Math.round((data.total / maxVendorTotal) * 100);
+      return `
+        <div class="vendor-row">
+          <div class="vendor-name">${escapeHtml(name)}</div>
+          <div class="vendor-count">${data.count} receipt${data.count !== 1 ? 's' : ''}</div>
+          <div class="vendor-bar-wrap"><div class="vendor-bar" style="width:${pct}%"></div></div>
+          <div class="vendor-amount">$${data.total.toFixed(2)}</div>
+        </div>
+      `;
+    }).join('');
+
     container.innerHTML = `
       <div class="summary-header">
         <h1>&#127794; Pine Tree G.C.</h1>
@@ -301,6 +390,11 @@ async function loadSummary() {
           <div class="stat-value">$${(total / receipts.length).toFixed(2)}</div>
           <div class="stat-label">Average</div>
         </div>
+      </div>
+
+      <div class="vendor-breakdown">
+        <h3>&#127978; By Vendor</h3>
+        ${vendorHTML}
       </div>
 
       <div class="table-wrap">
@@ -356,6 +450,21 @@ function exportCSV() {
     lines.push(`"${date || ''}","${(vendor || '').replace(/"/g, '""')}","${(desc || '').replace(/"/g, '""')}","${amount ? amount.toFixed(2) : '0.00'}"`);
   });
   lines.push(`,,TOTAL,"${window._total.toFixed(2)}"`);
+
+  // Vendor summary section
+  lines.push('', 'VENDOR SUMMARY', 'Vendor,Receipts,Total');
+  const vendorMap = {};
+  window._receipts.forEach(([vendor, amount]) => {
+    const key = (vendor || 'Unknown').trim();
+    if (!vendorMap[key]) vendorMap[key] = { total: 0, count: 0 };
+    vendorMap[key].total += (amount || 0);
+    vendorMap[key].count++;
+  });
+  Object.entries(vendorMap)
+    .sort((a, b) => b[1].total - a[1].total)
+    .forEach(([name, data]) => {
+      lines.push(`"${name.replace(/"/g, '""')}","${data.count}","${data.total.toFixed(2)}"`);
+    });
 
   const blob = new Blob([lines.join('\n')], { type: 'text/csv' });
   const url = URL.createObjectURL(blob);
