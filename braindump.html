@@ -1115,8 +1115,8 @@ function loadDumps() {
     `;
   }).join('');
 
-  // Render summary view
-  renderSummaryView(dumps);
+  // Refresh summary view
+  showSummaryView(currentSummaryView);
 }
 
 function renderExpandedDump(d) {
