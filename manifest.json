@@ -1,8 +1,8 @@
 {
-  "name": "Pine Tree G.C. Receipt Compiler",
-  "short_name": "Receipts",
-  "description": "Snap, organize, and track project receipts",
-  "start_url": "/receipt-compiler/",
+  "name": "Pine Tree G.C.",
+  "short_name": "Pine Tree",
+  "description": "Voice brain dump, receipts, and time tracking",
+  "start_url": "/receipt-compiler/braindump.html",
   "display": "standalone",
   "background_color": "#1a1a2e",
   "theme_color": "#2d6a4f",
