@@ -439,8 +439,6 @@ let chunkIndex = 0;
 let fullTranscript = '';
 let silenceTimer = null;
 let recordingStartTime = null;
-let savedFinalCount = 0;   // finals already saved as chunks in current recognition session
-let baseTranscript = '';    // transcript carried from previous recognition sessions (auto-restart)
 let selectedDate = todayISO();
 let expandedDumpId = null;
 let currentSummaryView = 'daily';
@@ -618,32 +616,23 @@ function initSpeech() {
     return false;
   }
   recognition = new SR();
-  recognition.continuous = true;
+  recognition.continuous = false;  // One result per session — eliminates duplication
   recognition.interimResults = true;
   recognition.lang = 'en-US';
 
   recognition.onresult = (event) => {
-    // Rebuild transcript from ALL final results each time (never accumulate — prevents duplication)
-    const finalParts = [];
-    let interimText = '';
-    for (let i = 0; i < event.results.length; i++) {
-      if (event.results[i].isFinal) {
-        const t = event.results[i][0].transcript.trim();
-        if (t) finalParts.push(t);
-      } else {
-        interimText += event.results[i][0].transcript;
+    const result = event.results[0];
+    if (result.isFinal) {
+      const text = result[0].transcript.trim();
+      if (text) {
+        fullTranscript += (fullTranscript ? ' ' : '') + text;
+        saveChunk(text);
+        renderLiveTranscript();
       }
+      document.getElementById('liveInterim').textContent = '';
+    } else {
+      document.getElementById('liveInterim').textContent = result[0].transcript;
     }
-    // Transcript = base (from prev auto-restart sessions) + current session finals
-    const sessionText = finalParts.join(' ');
-    fullTranscript = baseTranscript + (baseTranscript && sessionText ? ' ' : '') + sessionText;
-    renderLiveTranscript();
-    document.getElementById('liveInterim').textContent = interimText;
-    // Save only NEW final results as chunks
-    for (let i = savedFinalCount; i < finalParts.length; i++) {
-      saveChunk(finalParts[i]);
-    }
-    savedFinalCount = finalParts.length;
 
     // Reset silence timer
     if (silenceTimer) clearTimeout(silenceTimer);
@@ -654,7 +643,10 @@ function initSpeech() {
 
   recognition.onerror = (event) => {
     if (event.error === 'no-speech') {
-      setMicStatus('No speech detected. Keep talking or tap mic to stop.');
+      // No speech detected — just restart silently
+      if (isRecording) {
+        try { recognition.start(); } catch (e) {}
+      }
     } else if (event.error === 'not-allowed') {
       setMicStatus('Mic access denied. Check browser permissions.');
       isRecording = false;
@@ -665,10 +657,8 @@ function initSpeech() {
   };
 
   recognition.onend = () => {
-    // Auto-restart if still recording (Android Chrome stops after ~60s)
+    // Auto-restart for next phrase (continuous: false = one result per session)
     if (isRecording) {
-      baseTranscript = fullTranscript; // Carry forward everything so far
-      savedFinalCount = 0;             // New session = fresh result indices
       try { recognition.start(); } catch (e) { /* already started */ }
     }
   };
@@ -696,8 +686,6 @@ async function startRecording() {
     activeDumpId = rows[0].values[0][0];
     chunkIndex = 0;
     fullTranscript = '';
-    baseTranscript = '';
-    savedFinalCount = 0;
     recordingStartTime = Date.now();
     await persistDB();
     saveToLocalStorage();
