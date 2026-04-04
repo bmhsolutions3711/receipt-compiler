@@ -302,6 +302,19 @@ body {
   border-color: var(--green);
 }
 
+.vendor-suggestion {
+  padding: 12px 14px;
+  cursor: pointer;
+  font-size: 0.9rem;
+  border-bottom: 1px solid rgba(255,255,255,0.04);
+  transition: background 0.15s;
+}
+.vendor-suggestion:last-child { border-bottom: none; }
+.vendor-suggestion:hover, .vendor-suggestion.highlighted {
+  background: var(--green-dark);
+  color: var(--green-pale);
+}
+
 .form-group textarea { resize: vertical; min-height: 60px; }
 
 .form-group .ocr-confidence {
@@ -616,9 +629,15 @@ body {
   <div class="receipt-form" id="receiptForm">
     <h3>&#128269; Review Receipt</h3>
     <img class="preview-img" id="previewImg" alt="Receipt preview">
-    <div class="form-group">
+    <div class="form-group" style="position:relative">
       <label>Vendor</label>
-      <input type="text" id="fieldVendor" placeholder="Store or vendor name">
+      <input type="text" id="fieldVendor" placeholder="Store or vendor name" autocomplete="off">
+      <div id="vendorSuggestions" style="
+        display:none; position:absolute; left:0; right:0; top:100%; z-index:100;
+        background:var(--bg-card); border:1px solid var(--green); border-top:none;
+        border-radius:0 0 var(--radius-sm) var(--radius-sm); max-height:200px; overflow-y:auto;
+        box-shadow:var(--shadow);
+      "></div>
     </div>
     <div class="form-group">
       <label>Amount ($)</label>
@@ -808,6 +827,7 @@ async function init() {
       document.getElementById('projectSelect').value = lastPid;
       onProjectChange();
     }
+    initVendorAutocomplete();
     toast('Ready to go!', 'success');
   } catch (err) {
     console.error('Init failed:', err);
@@ -1078,80 +1098,258 @@ async function runOCR(dataUrl) {
   }
 }
 
+// ─── Known contractor/hardware stores ───
+// Scanned against full OCR text — catches store even when logo OCRs as garbage
+const KNOWN_STORES = [
+  'Home Depot', 'HomeDepot', 'THE HOME DEPOT',
+  "Lowe's", 'LOWES', 'LOWE\'S',
+  'Menards', 'MENARDS',
+  'Tractor Supply', 'TRACTOR SUPPLY', 'TSC',
+  'Fastenal', 'FASTENAL',
+  'Grainger', 'GRAINGER',
+  '84 Lumber', '84 LUMBER',
+  'Sherwin-Williams', 'SHERWIN WILLIAMS', 'SHERWIN-WILLIAMS',
+  'True Value', 'TRUE VALUE',
+  'Ace Hardware', 'ACE HARDWARE',
+  'Harbor Freight', 'HARBOR FREIGHT',
+  "Ferguson", 'FERGUSON',
+  'ABC Supply', 'ABC SUPPLY',
+  'Builders FirstSource', 'BUILDERS FIRSTSOURCE',
+  'US LBM', 'USLBM',
+  'National Lumber', 'NATIONAL LUMBER',
+  'Napa Auto Parts', 'NAPA AUTO', 'NAPA',
+  'AutoZone', 'AUTO ZONE',
+  'O\'Reilly', 'OREILLY', 'O\'REILLY AUTO',
+  'Advance Auto', 'ADVANCE AUTO PARTS',
+  'Costco', 'COSTCO',
+  'Sam\'s Club', 'SAMS CLUB',
+  'Walmart', 'WAL-MART', 'WAL MART',
+  'Amazon', 'AMAZON',
+  'Uline', 'ULINE',
+  'Cintas', 'CINTAS',
+  'Sunbelt Rentals', 'SUNBELT',
+  'United Rentals', 'UNITED RENTALS',
+  'BlueLine Rental', 'BLUELINE',
+  'H&E Equipment', 'H&E',
+  'Rexel', 'REXEL',
+  'Graybar', 'GRAYBAR',
+  'Wesco', 'WESCO',
+];
+
+// ─── Vendor Autocomplete ───
+function getVendorSuggestions(query) {
+  if (!query || query.length < 1) return [];
+  const q = query.toLowerCase();
+
+  // Pull unique vendors already saved in DB
+  let savedVendors = [];
+  try {
+    const rows = db.exec('SELECT DISTINCT vendor FROM receipts WHERE vendor IS NOT NULL AND vendor != "" ORDER BY vendor');
+    if (rows.length) savedVendors = rows[0].values.map(r => r[0]);
+  } catch(e) {}
+
+  // Combine known stores + saved vendors, dedupe
+  const allVendors = [...new Set([
+    ...KNOWN_STORES.filter((s, i, arr) => {
+      // Only keep canonical names (unique display names we normalized to)
+      const canonical = ['Home Depot',"Lowe's",'Menards','Tractor Supply','Fastenal','Grainger',
+        '84 Lumber','Sherwin-Williams','True Value','Ace Hardware','Harbor Freight','Ferguson',
+        'ABC Supply','Builders FirstSource','US LBM','National Lumber','Napa Auto Parts',
+        'AutoZone',"O'Reilly Auto",'Advance Auto Parts','Costco',"Sam's Club",'Walmart',
+        'Amazon','Uline','Cintas','Sunbelt Rentals','United Rentals','BlueLine Rental',
+        'H&E Equipment','Rexel','Graybar','Wesco'];
+      return canonical.includes(s);
+    }),
+    ...savedVendors
+  ])];
+
+  return allVendors
+    .filter(v => v.toLowerCase().startsWith(q))
+    .concat(allVendors.filter(v => !v.toLowerCase().startsWith(q) && v.toLowerCase().includes(q)))
+    .slice(0, 8);
+}
+
+function initVendorAutocomplete() {
+  const input = document.getElementById('fieldVendor');
+  const box = document.getElementById('vendorSuggestions');
+  if (!input || !box) return;
+
+  let highlighted = -1;
+
+  function showSuggestions(val) {
+    const suggestions = getVendorSuggestions(val);
+    if (!suggestions.length || !val) { box.style.display = 'none'; return; }
+    box.innerHTML = suggestions.map((s, i) =>
+      `<div class="vendor-suggestion" data-val="${s.replace(/"/g,'&quot;')}">${s}</div>`
+    ).join('');
+    box.style.display = 'block';
+    highlighted = -1;
+    box.querySelectorAll('.vendor-suggestion').forEach(el => {
+      el.addEventListener('mousedown', e => {
+        e.preventDefault();
+        input.value = el.dataset.val;
+        box.style.display = 'none';
+      });
+    });
+  }
+
+  input.addEventListener('input', () => showSuggestions(input.value));
+  input.addEventListener('focus', () => { if (input.value) showSuggestions(input.value); });
+  input.addEventListener('blur', () => setTimeout(() => { box.style.display = 'none'; }, 150));
+
+  input.addEventListener('keydown', e => {
+    const items = box.querySelectorAll('.vendor-suggestion');
+    if (!items.length) return;
+    if (e.key === 'ArrowDown') {
+      e.preventDefault();
+      highlighted = Math.min(highlighted + 1, items.length - 1);
+      items.forEach((el, i) => el.classList.toggle('highlighted', i === highlighted));
+    } else if (e.key === 'ArrowUp') {
+      e.preventDefault();
+      highlighted = Math.max(highlighted - 1, -1);
+      items.forEach((el, i) => el.classList.toggle('highlighted', i === highlighted));
+    } else if (e.key === 'Enter' && highlighted >= 0) {
+      e.preventDefault();
+      input.value = items[highlighted].dataset.val;
+      box.style.display = 'none';
+    } else if (e.key === 'Escape') {
+      box.style.display = 'none';
+    }
+  });
+}
+
 function parseReceiptText(text) {
   const lines = text.split('\n').map(l => l.trim()).filter(Boolean);
+  const fullText = text.toUpperCase();
   let vendor = '', amount = '', date = '', description = '';
 
-  // ─── VENDOR ───
-  // Store name is usually in the first 5 lines, often ALL CAPS or large text
-  // Skip lines that are just numbers, addresses, phone numbers, URLs
-  const vendorSkip = /^[\d\s\-\(\)\.]+$|^\d{3}[\-\.\s]|^www\.|\.com|\.net|^\d+\s+(N|S|E|W|NORTH|SOUTH|EAST|WEST)\b/i;
-  for (let i = 0; i < Math.min(lines.length, 8); i++) {
-    const line = lines[i];
-    if (line.length < 3) continue;
-    if (vendorSkip.test(line)) continue;
-    if (/\$/.test(line)) continue;
-    // Skip lines that are mostly digits (ticket #, store #, etc.)
-    if ((line.replace(/\D/g, '').length / line.length) > 0.6) continue;
-    vendor = line;
-    break;
+  // ─── VENDOR: Pass 1 — known store lookup ───
+  // Scan entire text for known store names — beats OCR logo garbage
+  for (const store of KNOWN_STORES) {
+    if (fullText.includes(store.toUpperCase())) {
+      // Use canonical display name (first entry in each group)
+      vendor = store.replace(/^THE\s+/i, '');
+      // Normalize variants to clean name
+      if (/home.?depot/i.test(store)) vendor = 'Home Depot';
+      else if (/lowe/i.test(store)) vendor = "Lowe's";
+      else if (/menard/i.test(store)) vendor = 'Menards';
+      else if (/tractor.?supply|^TSC$/i.test(store)) vendor = 'Tractor Supply';
+      else if (/fastenal/i.test(store)) vendor = 'Fastenal';
+      else if (/grainger/i.test(store)) vendor = 'Grainger';
+      else if (/84.?lumber/i.test(store)) vendor = '84 Lumber';
+      else if (/sherwin/i.test(store)) vendor = 'Sherwin-Williams';
+      else if (/harbor.?freight/i.test(store)) vendor = 'Harbor Freight';
+      else if (/ace.?hardware/i.test(store)) vendor = 'Ace Hardware';
+      else if (/true.?value/i.test(store)) vendor = 'True Value';
+      else if (/ferguson/i.test(store)) vendor = 'Ferguson';
+      else if (/abc.?supply/i.test(store)) vendor = 'ABC Supply';
+      else if (/sunbelt/i.test(store)) vendor = 'Sunbelt Rentals';
+      else if (/united.?rental/i.test(store)) vendor = 'United Rentals';
+      else if (/napa/i.test(store)) vendor = 'Napa Auto Parts';
+      else if (/autozone/i.test(store)) vendor = 'AutoZone';
+      else if (/o.?reilly/i.test(store)) vendor = "O'Reilly Auto";
+      else if (/advance.?auto/i.test(store)) vendor = 'Advance Auto Parts';
+      else if (/walmart|wal.?mart/i.test(store)) vendor = 'Walmart';
+      break;
+    }
+  }
+
+  // ─── VENDOR: Pass 2 — first clean line in header ───
+  if (!vendor) {
+    const vendorSkip = /^[\d\s\-\(\)\.]+$|^\d{3}[\-\.\s]|^www\.|\.com|\.net|^\d+\s+(N|S|E|W|NORTH|SOUTH|EAST|WEST)\b/i;
+    for (let i = 0; i < Math.min(lines.length, 8); i++) {
+      const line = lines[i];
+      if (line.length < 3) continue;
+      if (vendorSkip.test(line)) continue;
+      if (/\$/.test(line)) continue;
+      if ((line.replace(/\D/g, '').length / line.length) > 0.6) continue;
+      vendor = line;
+      break;
+    }
   }
 
   // ─── AMOUNT ───
-  // Find the line with "Total" (not "Subtotal") and grab the dollar amount on that line
-  // This is the most reliable approach — total is always labeled
-  for (const line of lines) {
-    // Match "Total" but NOT "Subtotal" or "Grand Total" (we want the final total)
+  // Priority 1: "Total" on same line as amount
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i];
     if (/\btotal\b/i.test(line) && !/subtotal/i.test(line)) {
-      const amtMatch = line.match(/(\d{1,6}[,.]?\d{2})\s*$/);
-      if (amtMatch) {
-        amount = parseFloat(amtMatch[1].replace(',', '')).toFixed(2);
+      // Amount on same line
+      const sameLine = line.match(/\$?\s*(\d{1,6}[,.]?\d{2})\s*$/);
+      if (sameLine) {
+        amount = parseFloat(sameLine[1].replace(',', '')).toFixed(2);
         break;
       }
-    }
-  }
-  // Fallback: look for "Grand Total", "Amount Due", "Balance"
-  if (!amount) {
-    for (const line of lines) {
-      if (/grand\s*total|amount\s*due|balance\s*due/i.test(line)) {
-        const amtMatch = line.match(/(\d{1,6}[,.]?\d{2})\s*$/);
-        if (amtMatch) {
-          amount = parseFloat(amtMatch[1].replace(',', '')).toFixed(2);
+      // Amount on NEXT line (common on older thermal printers)
+      if (i + 1 < lines.length) {
+        const nextLine = lines[i + 1];
+        const nextMatch = nextLine.match(/^\$?\s*(\d{1,6}[,.]?\d{2})\s*$/);
+        if (nextMatch) {
+          amount = parseFloat(nextMatch[1].replace(',', '')).toFixed(2);
           break;
         }
       }
     }
   }
-  // Last fallback: find the line with just "SALE" and a number (credit card receipts)
+  // Priority 2: "Grand Total", "Amount Due", "Balance Due"
+  if (!amount) {
+    for (let i = 0; i < lines.length; i++) {
+      const line = lines[i];
+      if (/grand\s*total|amount\s*due|balance\s*due/i.test(line)) {
+        const sameLine = line.match(/\$?\s*(\d{1,6}[,.]?\d{2})\s*$/);
+        if (sameLine) { amount = parseFloat(sameLine[1].replace(',', '')).toFixed(2); break; }
+        if (i + 1 < lines.length) {
+          const nextMatch = lines[i + 1].match(/^\$?\s*(\d{1,6}[,.]?\d{2})\s*$/);
+          if (nextMatch) { amount = parseFloat(nextMatch[1].replace(',', '')).toFixed(2); break; }
+        }
+      }
+    }
+  }
+  // Priority 3: Credit card "SALE" line
   if (!amount) {
     for (const line of lines) {
       if (/\bsale\b/i.test(line)) {
-        const amtMatch = line.match(/(\d{1,6}\.\d{2})/);
-        if (amtMatch) {
-          amount = parseFloat(amtMatch[1]).toFixed(2);
-          break;
-        }
+        const amtMatch = line.match(/\$?\s*(\d{1,6}\.\d{2})/);
+        if (amtMatch) { amount = parseFloat(amtMatch[1]).toFixed(2); break; }
       }
     }
   }
 
   // ─── DATE ───
-  // Look for "Date:" label first, then scan for date patterns
-  // Prioritize lines with "date" keyword
-  const fullText = lines.join(' ');
   let dateFound = false;
+  const MONTHS = { jan:1,feb:2,mar:3,apr:4,may:5,jun:6,jul:7,aug:8,sep:9,oct:10,nov:11,dec:12,
+    january:1,february:2,march:3,april:4,june:6,july:7,august:8,september:9,october:10,november:11,december:12 };
 
-  // Pattern 1: "Date: M/DD/YY" or "Date: MM/DD/YYYY"
-  const dateLabelMatch = fullText.match(/\bdate[:\s]+(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/i);
+  const joinedText = lines.join(' ');
+
+  // Pattern 1: "Date: MM/DD/YY(YY)" labeled
+  const dateLabelMatch = joinedText.match(/\bdate[:\s]+(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/i);
   if (dateLabelMatch) {
     let [, m, d, y] = dateLabelMatch;
     if (y.length === 2) y = '20' + y;
     if (parseInt(m) > 12) [m, d] = [d, m];
-    date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+    date = `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
     dateFound = true;
   }
 
-  // Pattern 2: Any M/DD/YY pattern in first 10 lines (receipt header area)
+  // Pattern 2: Spelled month — "Jan 26, 2026" or "January 26 2026" or "26 Jan 2026"
+  if (!dateFound) {
+    const monthNames = Object.keys(MONTHS).filter(k => k.length > 3).concat(Object.keys(MONTHS).filter(k => k.length === 3));
+    const monthPattern = new RegExp(`\\b(${Object.keys(MONTHS).join('|')})[,.]?\\s+(\\d{1,2})[,.]?\\s+(\\d{4})\\b`, 'i');
+    const altPattern = new RegExp(`\\b(\\d{1,2})\\s+(${Object.keys(MONTHS).join('|')})[,.]?\\s+(\\d{4})\\b`, 'i');
+    const m1 = joinedText.match(monthPattern);
+    const m2 = joinedText.match(altPattern);
+    if (m1) {
+      const mo = MONTHS[m1[1].toLowerCase()];
+      date = `${m1[3]}-${String(mo).padStart(2,'0')}-${m1[2].padStart(2,'0')}`;
+      dateFound = true;
+    } else if (m2) {
+      const mo = MONTHS[m2[2].toLowerCase()];
+      date = `${m2[3]}-${String(mo).padStart(2,'0')}-${m2[1].padStart(2,'0')}`;
+      dateFound = true;
+    }
+  }
+
+  // Pattern 3: Any MM/DD/YYYY in first 10 lines with year sanity check
   if (!dateFound) {
     for (let i = 0; i < Math.min(lines.length, 10); i++) {
       const match = lines[i].match(/(\d{1,2})[\/\-](\d{1,2})[\/\-](\d{2,4})/);
@@ -1160,9 +1358,8 @@ function parseReceiptText(text) {
         if (y.length === 2) y = '20' + y;
         if (parseInt(m) > 12) [m, d] = [d, m];
         const yr = parseInt(y);
-        // Sanity check: year should be 2020-2030
         if (yr >= 2020 && yr <= 2030) {
-          date = `${y}-${m.padStart(2, '0')}-${d.padStart(2, '0')}`;
+          date = `${y}-${m.padStart(2,'0')}-${d.padStart(2,'0')}`;
           dateFound = true;
           break;
         }
@@ -1171,23 +1368,15 @@ function parseReceiptText(text) {
   }
 
   // ─── DESCRIPTION ───
-  // Grab item lines: lines between header and total that look like products
-  // Item lines typically have a price at the end (digits.digits) or are product names
   const itemLines = [];
   let inItems = false;
   for (const line of lines) {
-    // Start after we pass the vendor/header area (look for "Item" header or first price line)
     if (/\bitem\b|\bqty\b|\bdescription\b/i.test(line)) { inItems = true; continue; }
-    // Stop at subtotal/total
     if (/\bsubtotal\b|\btotal\b|\btax\b/i.test(line)) break;
-    // If we see a line with a dollar amount at the end, we're in the items section
     if (/\d+\.\d{2}\s*$/.test(line)) inItems = true;
     if (inItems) {
-      // Skip pure number lines (SKUs, barcodes)
       if (/^\d+$/.test(line.replace(/\s/g, ''))) continue;
-      // Skip very short lines
       if (line.length < 4) continue;
-      // Grab product name (strip trailing price)
       const cleaned = line.replace(/\d+\s+\d+\.\d{2}\s+\d+\.\d{2}\s*$/, '').replace(/\d+\.\d{2}\s*$/, '').trim();
       if (cleaned.length > 2) itemLines.push(cleaned);
     }
