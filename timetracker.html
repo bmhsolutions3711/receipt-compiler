@@ -313,12 +313,14 @@ body {
   font-weight: 600;
   font-size: 0.9rem;
   z-index: 300;
-  transition: transform 0.3s ease;
+  transition: transform 0.3s ease, opacity 0.3s ease;
   white-space: nowrap;
   font-family: inherit;
+  opacity: 0;
+  pointer-events: none;
 }
 
-.toast.active { transform: translateX(-50%) translateY(0); }
+.toast.active { transform: translateX(-50%) translateY(0); opacity: 1; pointer-events: auto; }
 .toast.success { background: rgba(46,204,113,0.15); color: var(--success); border: 1px solid var(--success); }
 .toast.error { background: rgba(231,76,60,0.15); color: var(--danger); border: 1px solid var(--danger); }
 
