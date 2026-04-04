@@ -1134,12 +1134,11 @@ function loadDumps() {
 }
 
 async function deleteDump(id) {
-  if (!confirm('Delete this recording? This cannot be undone.')) return;
-  db.run('DELETE FROM voice_chunks WHERE dump_id = ?', [id]);
-  db.run('DELETE FROM voice_dumps WHERE id = ?', [id]);
+  if (!confirm('Remove this recording from the log?\n\nIt won\u2019t show up in summaries, but the data is kept in the background and recoverable from backups.')) return;
+  db.run("UPDATE voice_dumps SET status = 'deleted' WHERE id = ?", [id]);
   await persistDB();
   loadDumps();
-  toast('Recording deleted', 'success');
+  toast('Recording removed (recoverable from backup)', 'success');
 }
 
 function formatDuration(ms) {

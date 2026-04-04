@@ -1,4 +1,4 @@
-const CACHE_NAME = 'receipt-compiler-v23';
+const CACHE_NAME = 'receipt-compiler-v24';
 const ASSETS = [
   './',
   './index.html',
