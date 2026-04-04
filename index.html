@@ -1708,7 +1708,7 @@ async function sha256(str) {
 
 async function startApp() {
   const saved = JSON.parse(localStorage.getItem(AUTH_KEY) || 'null');
-  if (saved && saved.expiry > Date.now()) { init(); return; }
+  if (saved && saved.expiry > Date.now()) { window.location.href = 'braindump.html'; return; }
   const gate = document.getElementById('authGate');
   gate.style.display = 'flex';
   const input = document.getElementById('authInput');
@@ -1730,8 +1730,7 @@ async function handleAuthSubmit() {
   const authorized = isEmail ? EMAIL_WHITELIST.includes(hash) : hash === PW_HASH;
   if (authorized) {
     localStorage.setItem(AUTH_KEY, JSON.stringify({ expiry: Date.now() + TOKEN_TTL }));
-    document.getElementById('authGate').style.display = 'none';
-    init();
+    window.location.href = 'braindump.html';
   } else {
     errEl.textContent = isEmail ? 'Email not recognized. Contact your project manager.' : 'Incorrect password. Contact your project manager.';
     btn.disabled = false;
