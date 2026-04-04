@@ -2,6 +2,12 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
+<script>
+// Instant redirect — Brain Dump is the default page
+try { var a = JSON.parse(localStorage.getItem('ptgc_auth') || 'null');
+if (a && a.expiry > Date.now()) window.location.replace('braindump.html');
+} catch(e) {}
+</script>
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
 <meta name="theme-color" content="#2d6a4f">
 <meta name="apple-mobile-web-app-capable" content="yes">
