@@ -76,9 +76,10 @@ def cmd_add(email):
     entries = load_entries()
     if any(e['hash'] == h for e in entries):
         print(f'  Already in whitelist: {email}'); return
-    entries.append({'hash': h, 'comment': email})
+    next_num = max((int(e['comment'].replace('authorized user ', '')) for e in entries if e['comment'].startswith('authorized user ')), default=0) + 1
+    entries.append({'hash': h, 'comment': f'authorized user {next_num}'})
     write_files(entries)
-    git_push(f'Auth: add {email} to whitelist')
+    git_push(f'Auth: add user to whitelist')
     print(f'Done. {email} now has access.')
 
 def cmd_remove(email):
@@ -91,7 +92,7 @@ def cmd_remove(email):
     if len(entries) == before:
         print(f'  Not found in whitelist: {email}'); return
     write_files(entries)
-    git_push(f'Auth: remove {email} from whitelist')
+    git_push(f'Auth: remove user from whitelist')
     print(f'Done. {email} access revoked.')
 
 def cmd_list():
